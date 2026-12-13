@@ -10,7 +10,7 @@ MySQL 8.0 · esquema `hospital`
 
 | Carpeta | Contenido |
 |---|---|
-| `01_Schema` | Modelo relacional |
+| `01_Schema` | Modelo relacional, diagrama E-R y diagrama EER |
 | `02_Definicion_BD` | DDL: creación y modificación de tablas |
 | `03_SQL_Basico` | DML: carga de datos, sentencias de la aplicación y consultas básicas |
 | `04_SQL_Avanzado` | JOIN, GROUP BY, subselects y tablas flotantes |
