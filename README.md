@@ -16,6 +16,7 @@ MySQL 8.0 · esquema `hospital`
 | `04_SQL_Avanzado` | JOIN, GROUP BY, subselects y tablas flotantes |
 | `05_PL` | Constraints, funciones, concatenación, triggers, procedimientos, consultas avanzadas y pruebas |
 | `06_Admon` | Roles, usuarios, permisos y pruebas de permisos |
+| `07_App` | Plataforma web (React + Node.js) que usa la base con el usuario de cada rol |
 | `instalar_todo.sql` | Instalación completa |
 
 ## Instalación
@@ -26,6 +27,17 @@ Requiere MySQL Server 8.0.16 o superior.
 
 - **Workbench:** File → Open SQL Script → `instalar_todo.sql` → ejecutar (⚡).
 - **Terminal:** `mysql -u root -p < instalar_todo.sql`
+
+## Aplicación web
+
+Con la base instalada:
+
+```bash
+cd 07_App
+npm run demo
+```
+
+Luego abrir http://localhost:3000. Requiere Node.js 18 o superior. Instrucciones completas y guion de la demostración en [`07_App/README.md`](07_App/README.md).
 
 ## Reglas de negocio
 
