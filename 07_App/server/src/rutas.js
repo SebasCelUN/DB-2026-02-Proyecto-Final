@@ -97,14 +97,14 @@ api.get('/resumen', envolver('ver el resumen', async (req, res) => {
   const pool = req.sesion.pool;
   const [hosp, camas, pend, egresos, pisos, diagnosticos] = await Promise.all([
     leer(pool, 'SELECT COUNT(*) AS total FROM vista_censo'),
-    leer(pool, `SELECT COUNT(*) AS total, SUM(estado = 'disponible') AS libres
+    leer(pool, `SELECT COUNT(*) AS total, CAST(SUM(estado = 'disponible') AS UNSIGNED) AS libres
                 FROM vista_ocupacion WHERE tipo = 'cama'`),
     leer(pool, 'SELECT COALESCE(SUM(pendientes_abiertos), 0) AS total FROM vista_censo'),
     leer(pool, 'SELECT COUNT(*) AS total FROM egreso WHERE fecha_egreso = CURDATE()'),
     leer(pool, `
       SELECT pisos.piso, pisos.total_camas, pisos.ocupadas
       FROM (
-        SELECT hab.piso, COUNT(*) AS total_camas, SUM(z.estado = 'ocupada') AS ocupadas
+        SELECT hab.piso, COUNT(*) AS total_camas, CAST(SUM(z.estado = 'ocupada') AS UNSIGNED) AS ocupadas
         FROM cama c
         JOIN zona_reposo z  ON z.codigo_zona     = c.codigo_zona
         JOIN habitacion hab ON hab.id_habitacion = z.id_habitacion
@@ -139,32 +139,18 @@ api.get('/alertas', envolver('ver las alertas', async (req, res) => {
   const pool = req.sesion.pool;
   const [noEgreso, masas] = await Promise.all([
     leer(pool, `
-      SELECT h.id_hospitalizacion,
-             fn_nombre_completo(h.cedula_paciente) AS paciente,
-             fn_ubicacion(h.codigo_cama)           AS ubicacion,
-             (SELECT COUNT(*) FROM pendiente p WHERE p.id_hospitalizacion = h.id_hospitalizacion AND p.cumplido = 0)      AS pendientes,
-             (SELECT COUNT(*) FROM estudio e   WHERE e.id_hospitalizacion = h.id_hospitalizacion AND e.estado = 'pendiente') AS estudios,
-             (SELECT COUNT(*) FROM cirugia c   WHERE c.id_hospitalizacion = h.id_hospitalizacion AND c.realizada = 0)    AS cirugias
-      FROM hospitalizacion h
-      WHERE h.estado = 'activa'
-        AND h.id_hospitalizacion IN (
-              SELECT id_hospitalizacion FROM pendiente WHERE cumplido = 0
-              UNION SELECT id_hospitalizacion FROM estudio WHERE estado = 'pendiente'
-              UNION SELECT id_hospitalizacion FROM cirugia WHERE realizada = 0)
+      SELECT id_hospitalizacion, num_registro, paciente, ubicacion,
+             pendientes_sin_cumplir AS pendientes,
+             estudios_sin_resultado AS estudios,
+             cirugias_sin_realizar  AS cirugias
+      FROM vista_alertas_egreso
       ORDER BY paciente`),
     leer(pool, `
-      SELECT m.id_masa, m.localizacion, m.estado_extraccion, m.fecha_deteccion,
-             fn_nombre_completo(m.cedula_paciente) AS paciente,
-             (SELECT h.id_hospitalizacion FROM hospitalizacion h
-               WHERE h.cedula_paciente = m.cedula_paciente AND h.estado = 'activa' LIMIT 1) AS id_hospitalizacion
-      FROM masa m
-      WHERE m.naturaleza = 'maligna'
-        AND m.estado_extraccion IN ('sin_extraer', 'extraida_parcial')
-        AND m.id_masa NOT IN (
-              SELECT cm.id_masa FROM cirugia_masa cm
-              JOIN cirugia c ON c.id_cirugia = cm.id_cirugia
-              WHERE c.realizada = 1)
-      ORDER BY paciente`)
+      SELECT v.id_masa, v.paciente, v.localizacion, v.tamano_cm3, v.fecha_deteccion,
+             v.id_cirugia, v.fecha_cirugia
+      FROM vista_masas_pendientes v
+      WHERE v.naturaleza = 'maligna'
+      ORDER BY v.paciente`)
   ]);
   res.json({ noEgreso, masas });
 }));
@@ -179,7 +165,12 @@ api.get('/hospitalizaciones/:id', envolver('ver este paciente', async (req, res)
   if (info.sinAcceso) return res.json({ sinAcceso: true });
   if (!info.datos.length) throw new ErrorApp(404, 'La hospitalización no existe o ya tiene egreso.', 'no_existe');
   const h = info.datos[0];
-  const [medicos, pendientes, estudios, cirugias, tratamientos] = await Promise.all([
+  const [diagnosticos, medicos, pendientes, estudios, cirugias, tratamientos] = await Promise.all([
+    leer(pool, `SELECT hd.codigo_cie10, d.descripcion
+                FROM hospitalizacion_diagnostico hd
+                JOIN diagnostico d ON d.codigo_cie10 = hd.codigo_cie10
+                WHERE hd.id_hospitalizacion = ?
+                ORDER BY hd.codigo_cie10`, [id]),
     leer(pool, `
       SELECT mh.cedula_medico, CONCAT(p.nombres, ' ', p.apellidos) AS nombre, m.especialidad, m.cargo
       FROM medico_hospitalizacion mh
@@ -202,7 +193,7 @@ api.get('/hospitalizaciones/:id', envolver('ver este paciente', async (req, res)
                 FROM tratamiento WHERE cedula_paciente = ?
                 ORDER BY fecha`, [h.cedula_paciente])
   ]);
-  res.json({ info: h, medicos, pendientes, estudios, cirugias, tratamientos });
+  res.json({ info: h, diagnosticos, medicos, pendientes, estudios, cirugias, tratamientos });
 }));
 
 // ---------------------------------------------------------------------
@@ -282,35 +273,115 @@ api.patch('/pendientes/:id', envolver('marcar pendientes', async (req, res) => {
 
 api.post('/pacientes', envolver('registrar pacientes', async (req, res) => {
   const b = req.body;
+  if (!b.nn && !String(b.cedula || '').trim()) throw new ErrorApp(400, 'Escriba el número de documento.', 'datos');
   const conn = await req.sesion.pool.getConnection();
   try {
-    await conn.beginTransaction();
-    let cedula;
-    if (b.nn) {
-      // El trigger trg_persona_nn genera la cédula NN-0001, NN-0002...
-      await conn.query('INSERT INTO persona (cedula, sexo) VALUES (NULL, ?)', [b.sexo || null]);
-      const [[fila]] = await conn.query(`
-        SELECT cedula FROM persona WHERE cedula LIKE 'NN-%'
-        ORDER BY CAST(SUBSTRING(cedula, 4) AS UNSIGNED) DESC LIMIT 1`);
-      cedula = fila.cedula;
-    } else {
-      cedula = String(b.cedula || '').trim();
-      if (!cedula) throw new ErrorApp(400, 'Escriba el número de documento.', 'datos');
-      await conn.query(
-        'INSERT INTO persona (cedula, nombres, apellidos, fecha_nacimiento, sexo) VALUES (?, ?, ?, ?, ?)',
-        [cedula, b.nombres || null, b.apellidos || null, b.fechaNacimiento || null, b.sexo || null]);
-    }
-    await conn.query('INSERT INTO paciente (cedula, eps, tipo_sangre) VALUES (?, ?, ?)',
-      [cedula, b.eps || null, b.tipoSangre || null]);
-    if (b.telefono) {
-      await conn.query('INSERT INTO persona_telefono (cedula, telefono) VALUES (?, ?)', [cedula, b.telefono]);
-    }
-    await conn.commit();
-    res.status(201).json({ cedula });
-  } catch (err) {
-    await conn.rollback().catch(() => {});
-    throw err;
+    // sp_registrar_paciente: cédula NULL registra un paciente sin identificar (NN).
+    await conn.query('CALL sp_registrar_paciente(?, ?, ?, ?, ?, ?, ?, ?, @cedula)', [
+      b.nn ? null : String(b.cedula).trim(),
+      b.nn ? null : b.nombres || null,
+      b.nn ? null : b.apellidos || null,
+      b.nn ? null : b.fechaNacimiento || null,
+      b.sexo || null, b.eps || null, b.tipoSangre || null, b.telefono || null
+    ]);
+    const [[fila]] = await conn.query('SELECT @cedula AS cedula');
+    res.status(201).json({ cedula: fila.cedula });
   } finally {
     conn.release();
   }
+}));
+
+// ---------------------------------------------------------------------
+// Pacientes registrados (datos administrativos)
+// ---------------------------------------------------------------------
+api.get('/pacientes', envolver('ver los pacientes', async (req, res) => {
+  const r = await leer(req.sesion.pool, `
+    SELECT pa.cedula, CONCAT(p.nombres, ' ', p.apellidos) AS nombre, p.sexo, p.fecha_nacimiento,
+           pa.eps, pa.tipo_sangre,
+           (SELECT GROUP_CONCAT(t.telefono ORDER BY t.telefono SEPARATOR ',')
+              FROM persona_telefono t WHERE t.cedula = pa.cedula) AS telefonos
+    FROM paciente pa
+    JOIN persona p ON p.cedula = pa.cedula
+    ORDER BY p.apellidos, p.nombres`);
+  res.json(r);
+}));
+
+api.patch('/pacientes/:cedula', envolver('cambiar la EPS', async (req, res) => {
+  const [r] = await req.sesion.pool.query('UPDATE paciente SET eps = ? WHERE cedula = ?',
+    [req.body.eps || null, req.params.cedula]);
+  res.json({ actualizados: r.affectedRows });
+}));
+
+api.delete('/pacientes/:cedula/telefonos/:telefono', envolver('eliminar teléfonos', async (req, res) => {
+  const [r] = await req.sesion.pool.query('DELETE FROM persona_telefono WHERE cedula = ? AND telefono = ?',
+    [req.params.cedula, req.params.telefono]);
+  res.json({ eliminados: r.affectedRows });
+}));
+
+// ---------------------------------------------------------------------
+// Traslado, diagnósticos, pendientes y ciclos
+// ---------------------------------------------------------------------
+api.post('/hospitalizaciones/:id/traslado', envolver('trasladar pacientes', async (req, res) => {
+  await req.sesion.pool.query('CALL sp_trasladar_paciente(?, ?)', [req.params.id, req.body.cama]);
+  res.json({ ok: true });
+}));
+
+api.delete('/hospitalizaciones/:id/diagnosticos/:cie', envolver('quitar diagnósticos', async (req, res) => {
+  const [r] = await req.sesion.pool.query(
+    'DELETE FROM hospitalizacion_diagnostico WHERE id_hospitalizacion = ? AND codigo_cie10 = ?',
+    [req.params.id, req.params.cie]);
+  res.json({ eliminados: r.affectedRows });
+}));
+
+api.delete('/pendientes/:id', envolver('eliminar pendientes', async (req, res) => {
+  const [r] = await req.sesion.pool.query('DELETE FROM pendiente WHERE id_pendiente = ?', [req.params.id]);
+  res.json({ eliminados: r.affectedRows });
+}));
+
+api.get('/opciones/ciclo', envolver('programar ciclos', async (req, res) => {
+  const pool = req.sesion.pool;
+  const [medicos, sillas, diagnosticos] = await Promise.all([
+    leer(pool, `SELECT m.cedula, CONCAT(p.nombres, ' ', p.apellidos) AS nombre, m.especialidad
+                FROM medico m JOIN persona p ON p.cedula = m.cedula
+                WHERE m.cargo = 'especialista' ORDER BY nombre`),
+    leer(pool, `SELECT codigo_zona, ubicacion, estado FROM vista_ocupacion
+                WHERE tipo = 'silla' ORDER BY codigo_zona`),
+    leer(pool, 'SELECT codigo_cie10, descripcion FROM diagnostico ORDER BY codigo_cie10')
+  ]);
+  res.json({ medicos, sillas, diagnosticos });
+}));
+
+api.post('/ciclos', envolver('programar ciclos', async (req, res) => {
+  const b = req.body;
+  const conn = await req.sesion.pool.getConnection();
+  try {
+    await conn.query('CALL sp_programar_ciclo(?, ?, ?, ?, ?, ?, ?, ?, ?, @id_ciclo)', [
+      b.cedulaPaciente, b.cedulaMedico, b.codigoSilla, b.codigoCie10, b.fecha,
+      b.horaInicio, b.horaFin, b.tipoCiclo || null, b.protocolo || null
+    ]);
+    const [[fila]] = await conn.query('SELECT @id_ciclo AS id');
+    res.status(201).json({ id: fila.id });
+  } finally {
+    conn.release();
+  }
+}));
+
+api.patch('/ciclos/:id', envolver('cambiar el estado de los ciclos', async (req, res) => {
+  const estado = req.body.estado;
+  if (!['aplicado', 'cancelado', 'programado'].includes(estado)) throw new ErrorApp(400, 'Estado no válido.', 'datos');
+  const [r] = await req.sesion.pool.query('UPDATE tratamiento SET estado = ? WHERE id_ciclo = ?', [estado, req.params.id]);
+  res.json({ actualizados: r.affectedRows });
+}));
+
+// ---------------------------------------------------------------------
+// Agenda de quimioterapia (vista_agenda_quimio)
+// ---------------------------------------------------------------------
+api.get('/agenda', envolver('ver la agenda', async (req, res) => {
+  const r = await leer(req.sesion.pool, `
+    SELECT id_ciclo, fecha, TIME_FORMAT(hora_inicio, '%H:%i') AS hora_inicio,
+           TIME_FORMAT(hora_fin, '%H:%i') AS hora_fin, silla, cedula_paciente, paciente,
+           protocolo_quimioterapia, tipo_ciclo, codigo_cie10, medico
+    FROM vista_agenda_quimio
+    ORDER BY fecha, hora_inicio`);
+  res.json(r);
 }));

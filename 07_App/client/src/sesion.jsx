@@ -11,5 +11,5 @@ export function ProveedorSesion({ children }) {
 
 export const useSesion = () => useContext(Ctx);
 
-// Admisiones no tiene permiso sobre vista_censo, así que empieza en Camas.
-export const inicioDe = (u) => (u?.usuarioMysql === 'admisiones_1' ? '/camas' : '/censo');
+// Admisiones no tiene permiso sobre vista_censo, así que empieza en Pacientes.
+export const inicioDe = (u) => (u?.usuarioMysql === 'admisiones_1' ? '/pacientes' : '/censo');

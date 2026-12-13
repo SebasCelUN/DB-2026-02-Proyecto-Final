@@ -31,3 +31,4 @@ export const ESTADO_MASA = {
   sin_extraer: 'Sin extraer',
   extraida_parcial: 'Extraída parcialmente'
 };
+export const EPS = ['Sanitas', 'Nueva EPS', 'Sura', 'Compensar', 'Famisanar', 'Salud Total', 'Coosalud'];

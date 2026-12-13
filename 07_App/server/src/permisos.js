@@ -40,11 +40,18 @@ export async function leerPermisos(pool) {
     const grants = filas.map((f) => Object.values(f)[0]);
     const lista = parsear(grants);
     return {
-      registrarPaciente: tiene(lista, 'INSERT', 'persona') && tiene(lista, 'INSERT', 'paciente'),
+      registrarPaciente: tiene(lista, 'EXECUTE', 'sp_registrar_paciente', 'PROCEDURE'),
       hospitalizar: tiene(lista, 'EXECUTE', 'sp_hospitalizar', 'PROCEDURE'),
+      trasladar: tiene(lista, 'EXECUTE', 'sp_trasladar_paciente', 'PROCEDURE'),
+      programarCiclo: tiene(lista, 'EXECUTE', 'sp_programar_ciclo', 'PROCEDURE'),
       darEgreso: tiene(lista, 'EXECUTE', 'sp_dar_egreso', 'PROCEDURE'),
       quitarMedico: tiene(lista, 'DELETE', 'medico_hospitalizacion'),
-      marcarPendiente: tiene(lista, 'UPDATE', 'pendiente')
+      quitarDiagnostico: tiene(lista, 'DELETE', 'hospitalizacion_diagnostico'),
+      marcarPendiente: tiene(lista, 'UPDATE', 'pendiente'),
+      eliminarPendiente: tiene(lista, 'DELETE', 'pendiente'),
+      cambiarEstadoCiclo: tiene(lista, 'UPDATE', 'tratamiento'),
+      editarEps: tiene(lista, 'UPDATE', 'paciente'),
+      quitarTelefono: tiene(lista, 'DELETE', 'persona_telefono')
     };
   } finally {
     conn.release();
