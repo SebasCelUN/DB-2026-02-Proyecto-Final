@@ -1,38 +1,24 @@
 -- =====================================================================
--- 03 SQL BÁSICO · 01_datos.sql
---
--- Qué hace: llena la base con datos de prueba realistas (DML: INSERT,
--- UPDATE y CALL a procedimientos).
---
--- Se ejecuta DESPUÉS de 05_PL, a propósito: así todos estos datos pasan
--- por los constraints y triggers, lo que demuestra que cumplen las reglas.
---
--- Escenario: clínica de oncología en Bogotá, fecha de referencia
--- 13 de diciembre de 2026. Las personas son ficticias; los códigos CIE-10
--- y los nombres de las EPS son reales.
---
--- Contenido (aprox.):
---   7 médicos (uno también es paciente), 11 pacientes (uno NN),
---   8 habitaciones, 10 camas y 7 sillas, 16 diagnósticos CIE-10,
---   12 hospitalizaciones (4 con egreso, 8 activas), 5 cirugías,
---   10 masas, 15 estudios, 4 complicaciones, 19 pendientes,
---   17 ciclos de quimioterapia con su seguimiento.
+-- 03 SQL Básico · Carga de datos (DML)
+-- Registros de prueba de la clínica (INSERT, UPDATE y CALL).
+-- Fecha de referencia: 13 de diciembre de 2026.
+-- Diagnósticos con códigos CIE-10.
 -- =====================================================================
 
 SET NAMES utf8mb4;
 USE `hospital`;
 
 -- ---------------------------------------------------------------------
--- 1. Infraestructura: habitaciones, zonas de reposo, camas y sillas
+-- 1. Infraestructura
 -- ---------------------------------------------------------------------
 INSERT INTO habitacion (id_habitacion, piso) VALUES
-  ('701', 7),   -- sala de quimioterapia 1
-  ('702', 7),   -- sala de quimioterapia 2
+  ('701', 7),   -- sala de quimioterapia
+  ('702', 7),   -- sala de quimioterapia
   ('801', 8), ('802', 8), ('803', 8),
   ('901', 9), ('902', 9), ('912', 9);
 
 INSERT INTO zona_reposo (codigo_zona, estado, trendelenburg, id_habitacion) VALUES
-  -- sillas de quimioterapia
+  -- sillas
   ('701-S1', 'disponible',    0, '701'),
   ('701-S2', 'disponible',    0, '701'),
   ('701-S3', 'disponible',    1, '701'),
@@ -40,7 +26,7 @@ INSERT INTO zona_reposo (codigo_zona, estado, trendelenburg, id_habitacion) VALU
   ('702-S1', 'disponible',    1, '702'),
   ('702-S2', 'disponible',    0, '702'),
   ('702-S3', 'mantenimiento', 0, '702'),
-  -- camas de hospitalización
+  -- camas
   ('801A', 'disponible',    1, '801'),
   ('801B', 'disponible',    1, '801'),
   ('802A', 'disponible',    1, '802'),
@@ -93,8 +79,7 @@ INSERT INTO persona (cedula, nombres, apellidos, fecha_nacimiento, sexo) VALUES
   ('20345678',   'Ana Beatriz',      'Salazar Gil',       '1945-02-27', 'F'),
   ('1098765432', 'Juan David',       'Ortiz Medina',      '2001-10-11', 'M');
 
--- Paciente sin identificar: se envía sin cédula ni nombre y el trigger
--- trg_persona_nn le asigna la cédula temporal NN-0001 y el nombre "NN NN".
+-- Paciente sin identificar (NN): cédula y nombre asignados por trg_persona_nn.
 INSERT INTO persona (cedula, sexo) VALUES (NULL, 'M');
 SET @cedula_nn = (SELECT MAX(cedula) FROM persona WHERE cedula LIKE 'NN-%');
 
@@ -128,11 +113,11 @@ INSERT INTO paciente (cedula, eps, tipo_sangre) VALUES
   ('1023456789', 'Sanitas',      'O+'),
   ('20345678',   'Compensar',    'B-'),
   ('1098765432', 'Sura',         'A+'),
-  ('79555666',   'Sanitas',      'A+'),   -- el Dr. Castaño también es paciente
-  (@cedula_nn,   NULL,           NULL);   -- NN: sin EPS ni tipo de sangre conocidos
+  ('79555666',   'Sanitas',      'A+'),   -- médico que también es paciente
+  (@cedula_nn,   NULL,           NULL);
 
 -- ---------------------------------------------------------------------
--- 3. Catálogos: diagnósticos CIE-10 y procedimientos
+-- 3. Diagnósticos (CIE-10) y procedimientos
 -- ---------------------------------------------------------------------
 INSERT INTO diagnostico (codigo_cie10, descripcion) VALUES
   ('C50.9', 'Tumor maligno de la mama, parte no especificada'),
@@ -163,8 +148,7 @@ INSERT INTO procedimiento (codigo_procedimiento, nombre) VALUES
   ('PRC-08', 'Biopsia excisional de ganglio');
 
 -- ---------------------------------------------------------------------
--- 4. Masas detectadas (todas nacen "sin_extraer" o "no_requiere";
---    RN4 no deja crearlas como extraídas)
+-- 4. Masas
 -- ---------------------------------------------------------------------
 INSERT INTO masa (id_masa, localizacion, naturaleza, tamano_cm3, fecha_deteccion, estado_extraccion, cedula_paciente) VALUES
   ('MAS-001', 'Mama izquierda, cuadrante superior externo', 'maligna',        12.50, '2026-09-10', 'sin_extraer', '52123456'),
@@ -179,9 +163,7 @@ INSERT INTO masa (id_masa, localizacion, naturaleza, tamano_cm3, fecha_deteccion
   ('MAS-010', 'Ganglio cervical izquierdo',                 'sin_determinar',  2.50, '2026-12-01', 'sin_extraer', '1012345678');
 
 -- ---------------------------------------------------------------------
--- 5. Hospitalizaciones YA CERRADAS (con egreso)
---    Se crean activas, se registra todo lo que pasó y luego se les da
---    egreso con el procedimiento sp_dar_egreso (que valida RN5).
+-- 5. Hospitalizaciones con egreso
 -- ---------------------------------------------------------------------
 INSERT INTO hospitalizacion (id_hospitalizacion, num_registro, fecha_ingreso, tipo_ingreso, plan, estado, cedula_paciente, codigo_cama) VALUES
   ('HOS-0001', 'REG-2026-0001', '2026-10-20', 'cirugia',      'Hemicolectomía derecha',                 'activa', '79456123',   '801A'),
@@ -217,8 +199,7 @@ INSERT INTO cirugia_masa (id_cirugia, id_masa) VALUES
   ('CIR-001', 'MAS-002'),
   ('CIR-002', 'MAS-001');
 
--- Ahora que existe una cirugía realizada que las extrae, RN4 sí permite
--- marcar estas masas como extraídas totalmente (DML: UPDATE).
+-- Masas extraídas en cirugías realizadas (RN4).
 UPDATE masa SET estado_extraccion = 'extraida_total'
  WHERE id_masa IN ('MAS-001', 'MAS-002');
 
@@ -227,11 +208,11 @@ INSERT INTO complicacion (id_complicacion, tipo, fecha, descripcion, resuelta, i
   ('COM-002', 'Gastrointestinal','2026-10-24', 'Íleo postoperatorio',                          1, 'HOS-0001');
 
 INSERT INTO estudio (id_estudio, tipo, fecha_solicitud, descripcion, estado, resultado, cedula_paciente, id_hospitalizacion) VALUES
-  -- estudios ambulatorios (sin hospitalización)
+  -- ambulatorios
   ('EST-001', 'patologia',  '2026-09-15', 'Biopsia por aguja gruesa de mama izquierda', 'con_resultado', 'Carcinoma ductal infiltrante, RE+, HER2-',            '52123456',   NULL),
   ('EST-002', 'imagen',     '2026-10-05', 'TAC de abdomen contrastado',                 'con_resultado', 'Masa en colon ascendente de 4 cm',                    '79456123',   NULL),
   ('EST-007', 'patologia',  '2026-11-20', 'Biopsia por broncoscopia',                   'con_resultado', 'Adenocarcinoma de pulmón',                            '80234567',   NULL),
-  -- estudios de las hospitalizaciones cerradas
+  -- de hospitalización
   ('EST-003', 'patologia',  '2026-10-23', 'Patología de pieza quirúrgica de colon',     'con_resultado', 'Adenocarcinoma moderadamente diferenciado, bordes libres', '79456123', 'HOS-0001'),
   ('EST-004', 'cultivo',    '2026-11-15', 'Hemocultivos x2',                            'con_resultado', 'Negativos a las 72 horas',                            '1012345678', 'HOS-0004');
 
@@ -248,15 +229,14 @@ INSERT INTO pendiente (id_pendiente, descripcion, fecha_registro, cumplido, id_h
   ('PEN-004', 'Valoración por urología',         '2026-11-10', 1, 'HOS-0003'),
   ('PEN-005', 'Completar 7 días de antibiótico', '2026-11-15', 1, 'HOS-0004');
 
--- Egresos: el procedimiento revisa RN5, crea el egreso, marca la
--- hospitalización como egresada y deja la cama disponible.
+-- Egresos (sp_dar_egreso valida RN5).
 CALL sp_dar_egreso('HOS-0001', '2026-10-28', 'casa',          'Estable, tolera vía oral', @egreso);
 CALL sp_dar_egreso('HOS-0002', '2026-11-09', 'casa',          'Estable, herida en buen estado', @egreso);
 CALL sp_dar_egreso('HOS-0003', '2026-11-14', 'ciudad_origen', 'Estable, con sonda vesical', @egreso);
 CALL sp_dar_egreso('HOS-0004', '2026-11-22', 'casa',          'Afebril, recuperación de neutrófilos', @egreso);
 
 -- ---------------------------------------------------------------------
--- 6. Hospitalizaciones ACTIVAS (censo actual)
+-- 6. Hospitalizaciones activas
 -- ---------------------------------------------------------------------
 INSERT INTO hospitalizacion (id_hospitalizacion, num_registro, fecha_ingreso, tipo_ingreso, plan, estado, cedula_paciente, codigo_cama) VALUES
   ('HOS-0005', 'REG-2026-0005', '2026-12-01', 'manejo_dolor',      'Control de dolor por metástasis óseas',  'activa', '63456789',   '801A'),
@@ -304,9 +284,9 @@ INSERT INTO medico_cirugia (cedula_medico, id_cirugia) VALUES
   ('52333444', 'CIR-005');
 
 INSERT INTO cirugia_masa (id_cirugia, id_masa) VALUES
-  ('CIR-003', 'MAS-004'),   -- programada: la masa sigue sin extraer
+  ('CIR-003', 'MAS-004'),   -- cirugía programada
   ('CIR-004', 'MAS-005'),
-  ('CIR-005', 'MAS-007');   -- programada
+  ('CIR-005', 'MAS-007');   -- cirugía programada
 
 UPDATE masa SET estado_extraccion = 'extraida_total' WHERE id_masa = 'MAS-005';
 
@@ -350,16 +330,13 @@ INSERT INTO pendiente (id_pendiente, descripcion, fecha_registro, cumplido, id_h
   ('PEN-018', 'Contactar a trabajo social para identificar al paciente',  '2026-12-13', 0, 'HOS-0012'),
   ('PEN-019', 'Solicitar reserva de sangre',                              '2026-12-13', 1, 'HOS-0012');
 
--- Las camas con hospitalización activa quedan ocupadas
--- (DML: UPDATE con una subconsulta en el WHERE).
+-- Camas con hospitalización activa.
 UPDATE zona_reposo
    SET estado = 'ocupada'
  WHERE codigo_zona IN (SELECT codigo_cama FROM hospitalizacion WHERE estado = 'activa');
 
 -- ---------------------------------------------------------------------
--- 7. Ciclos de quimioterapia (tratamiento) y su seguimiento
---    Los triggers revisan RN1 (sin cruces de horario en la misma silla)
---    y RN3 (silla en mantenimiento).
+-- 7. Ciclos de quimioterapia y seguimiento post cita
 -- ---------------------------------------------------------------------
 INSERT INTO tratamiento (id_ciclo, fecha, hora_inicio, hora_fin, tipo_ciclo, protocolo_quimioterapia, estado,
                          cedula_paciente, cedula_medico, codigo_silla, codigo_cie10) VALUES
@@ -377,9 +354,7 @@ INSERT INTO tratamiento (id_ciclo, fecha, hora_inicio, hora_fin, tipo_ciclo, pro
   ('CIC-012', '2026-12-01', '08:00', '14:00', 'concurrente',  'Cisplatino semanal con radioterapia', 'aplicado',   '41234567',   '80111222', '702-S1', 'C53.9'),
   ('CIC-013', '2026-11-26', '10:00', '11:30', 'paliativo',    'Docetaxel',                           'aplicado',   '19876543',   '80111222', '701-S4', 'C61'),
   ('CIC-014', '2026-12-02', '07:00', '15:00', 'induccion',    'Hyper-CVAD',                          'aplicado',   '1098765432', '79555666', '702-S2', 'C91.0'),
-  -- misma silla y día que CIC-003 (08:00-11:00), pero empieza cuando aquel termina: no se cruza
   ('CIC-015', '2026-12-01', '11:30', '15:30', 'neoadyuvante', 'Carboplatino + paclitaxel',           'aplicado',   '80234567',   '80111222', '701-S1', 'C34.9'),
-  -- se cruza con CIC-003, pero está cancelado: RN1 no cuenta los ciclos cancelados
   ('CIC-016', '2026-12-01', '10:00', '12:00', 'paliativo',    'Docetaxel',                           'cancelado',  '19876543',   '80111222', '701-S1', 'C61'),
   ('CIC-017', '2026-12-17', '08:00', '12:00', 'paliativo',    'Paclitaxel semanal',                  'programado', '63456789',   '80111222', '701-S4', 'C50.9');
 

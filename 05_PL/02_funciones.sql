@@ -1,22 +1,8 @@
 -- =====================================================================
--- 05 PL · 02_funciones.sql
---
--- Qué hace: crea funciones almacenadas. Una función recibe datos,
--- calcula algo y DEVUELVE UN VALOR. Quedan guardadas en la base y se
--- usan dentro de cualquier consulta, por ejemplo:
---     SELECT fn_nombre_completo(cedula), fn_edad(fecha_nacimiento) FROM persona;
---
--- Incluye:
---   * Atributos derivados del modelo E-R (no se guardan, se calculan):
---       fn_edad, fn_dias_estancia, fn_dias_desde_inicio
---   * Concatenación (CONCAT y CONCAT_WS):
---       fn_nombre_completo, fn_ubicacion
---   * Apoyo a la regla RN5:
---       fn_bloqueos_egreso
---
--- Sobre DETERMINISTIC / NO SQL / READS SQL DATA: MySQL exige declarar
--- una de estas características cuando el registro binario (binlog)
--- está activo, que es lo normal en MySQL 8.
+-- 05 PL · Funciones y concatenación
+-- Atributos derivados: fn_edad, fn_dias_estancia, fn_dias_desde_inicio.
+-- Concatenación:       fn_nombre_completo, fn_ubicacion.
+-- Regla RN5:           fn_bloqueos_egreso.
 -- =====================================================================
 
 SET NAMES utf8mb4;
@@ -32,25 +18,21 @@ DROP FUNCTION IF EXISTS fn_bloqueos_egreso;
 DELIMITER $$
 
 -- ---------------------------------------------------------------------
--- fn_edad: edad en años cumplidos (atributo derivado de Persona).
--- Uso: SELECT fn_edad('1980-05-20');
+-- fn_edad: edad en años cumplidos.
 -- ---------------------------------------------------------------------
 CREATE FUNCTION fn_edad(p_fecha_nacimiento DATE)
 RETURNS INT
-NOT DETERMINISTIC        -- depende de la fecha de hoy
+NOT DETERMINISTIC
 NO SQL
 BEGIN
   IF p_fecha_nacimiento IS NULL THEN
-    RETURN NULL;         -- paciente NN sin fecha conocida
+    RETURN NULL;
   END IF;
   RETURN TIMESTAMPDIFF(YEAR, p_fecha_nacimiento, CURDATE());
 END$$
 
 -- ---------------------------------------------------------------------
--- fn_dias_estancia: días que lleva (o llevó) un paciente hospitalizado
--- (atributo derivado de Hospitalización). Si ya tiene egreso, cuenta
--- hasta la fecha de egreso; si no, hasta hoy.
--- Uso: SELECT fn_dias_estancia('HOS-0001');
+-- fn_dias_estancia: días de hospitalización hasta el egreso o hasta hoy.
 -- ---------------------------------------------------------------------
 CREATE FUNCTION fn_dias_estancia(p_id_hospitalizacion VARCHAR(20))
 RETURNS INT
@@ -70,9 +52,7 @@ BEGIN
 END$$
 
 -- ---------------------------------------------------------------------
--- fn_dias_desde_inicio: días desde un ciclo de tratamiento
--- (atributo derivado de Tratamiento).
--- Uso: SELECT id_ciclo, fn_dias_desde_inicio(fecha) FROM tratamiento;
+-- fn_dias_desde_inicio: días transcurridos desde un ciclo.
 -- ---------------------------------------------------------------------
 CREATE FUNCTION fn_dias_desde_inicio(p_fecha DATE)
 RETURNS INT
@@ -83,8 +63,8 @@ BEGIN
 END$$
 
 -- ---------------------------------------------------------------------
--- fn_nombre_completo (CONCATENACIÓN): "nombres apellidos" de una persona.
--- Uso: SELECT fn_nombre_completo('52123456');  -> 'Laura Marcela Rincón Pardo'
+-- fn_nombre_completo: nombres y apellidos (CONCAT).
+-- Ejemplo: fn_nombre_completo('52123456') -> 'Laura Marcela Rincón Pardo'
 -- ---------------------------------------------------------------------
 CREATE FUNCTION fn_nombre_completo(p_cedula VARCHAR(20))
 RETURNS VARCHAR(125)
@@ -102,10 +82,8 @@ BEGIN
 END$$
 
 -- ---------------------------------------------------------------------
--- fn_ubicacion (CONCATENACIÓN): texto legible de una cama o silla.
--- Uso: SELECT fn_ubicacion('912B');  -> 'Piso 9 - Hab. 912 - Cama 912B'
---      SELECT fn_ubicacion('701-S3');-> 'Piso 7 - Hab. 701 - Silla 701-S3'
--- CONCAT_WS ("with separator") pega varios textos con el mismo separador.
+-- fn_ubicacion: piso, habitación y zona de reposo (CONCAT y CONCAT_WS).
+-- Ejemplo: fn_ubicacion('912B') -> 'Piso 9 - Hab. 912 - Cama 912B'
 -- ---------------------------------------------------------------------
 CREATE FUNCTION fn_ubicacion(p_codigo_zona VARCHAR(20))
 RETURNS VARCHAR(100)
@@ -128,10 +106,8 @@ BEGIN
 END$$
 
 -- ---------------------------------------------------------------------
--- fn_bloqueos_egreso: cuántas cosas impiden dar egreso (regla RN5):
--- pendientes sin cumplir + estudios sin resultado + cirugías sin realizar.
--- 0 significa que el paciente sí puede egresar.
--- Uso: SELECT fn_bloqueos_egreso('HOS-0001');
+-- fn_bloqueos_egreso: pendientes sin cumplir + estudios sin resultado +
+-- cirugías sin realizar de una hospitalización (0 = puede egresar).
 -- ---------------------------------------------------------------------
 CREATE FUNCTION fn_bloqueos_egreso(p_id_hospitalizacion VARCHAR(20))
 RETURNS INT

@@ -1,21 +1,8 @@
 -- =====================================================================
--- 05 PL · 04_procedimientos.sql
---
--- Qué hace: crea procedimientos almacenados (stored procedures).
--- Un procedimiento es un proceso completo guardado en la base: puede
--- ejecutar varias sentencias, validar, y confirmar o deshacer todo junto.
--- A diferencia de un trigger, NO se ejecuta solo: se invoca con CALL,
--- desde la aplicación o desde Workbench:
---     CALL sp_hospitalizar(...);
---     CALL sp_dar_egreso(...);
---
--- Ambos usan una TRANSACCIÓN: si cualquier paso falla (por ejemplo, un
--- trigger rechaza la cama), se deshace todo con ROLLBACK y no queda
--- nada a medias.
---
--- Relación con Admon (06_Admon): los usuarios reciben permiso EXECUTE
--- sobre estos procedimientos, pero NO permiso para modificar directamente
--- egreso. Así la única forma de dar egreso es pasando por sp_dar_egreso.
+-- 05 PL · Procedimientos almacenados
+-- sp_hospitalizar: ingreso de un paciente a una cama.
+-- sp_dar_egreso:   cierre de una hospitalización (valida RN5).
+-- Cada procedimiento se ejecuta como una transacción.
 -- =====================================================================
 
 SET NAMES utf8mb4;
@@ -27,18 +14,13 @@ DROP PROCEDURE IF EXISTS sp_dar_egreso;
 DELIMITER $$
 
 -- ---------------------------------------------------------------------
--- sp_hospitalizar: ingresa a un paciente a una cama.
---   1. Genera el id (HOS-0001...) y el número de registro (REG-2026-0001...).
---   2. Inserta la hospitalización (los triggers revisan RN2 y RN3).
---   3. Registra el diagnóstico de ingreso y el médico tratante.
---   4. Marca la cama como ocupada.
---
+-- sp_hospitalizar
+--   Genera el id y el número de registro, crea la hospitalización con su
+--   diagnóstico y médico, y marca la cama como ocupada.
+--   p_fecha_ingreso NULL = fecha actual.
 -- Ejemplo:
---   CALL sp_hospitalizar('79456123', '801A', 'complicacion',
---                        'Manejo de neutropenia febril', 'D70', '80111222',
---                        NULL, @id);
---   SELECT @id;
--- p_fecha_ingreso: NULL = hoy.
+--   CALL sp_hospitalizar('79456123', '901A', 'complicacion', 'Neutropenia febril',
+--                        'D70', '80111222', NULL, @id);
 -- ---------------------------------------------------------------------
 CREATE PROCEDURE sp_hospitalizar(
   IN  p_cedula_paciente VARCHAR(20),
@@ -54,7 +36,6 @@ BEGIN
   DECLARE v_numero INT;
   DECLARE v_fecha  DATE DEFAULT COALESCE(p_fecha_ingreso, CURDATE());
 
-  -- Si algo falla: deshacer todo y devolver el error original
   DECLARE EXIT HANDLER FOR SQLEXCEPTION
   BEGIN
     ROLLBACK;
@@ -92,16 +73,13 @@ BEGIN
 END$$
 
 -- ---------------------------------------------------------------------
--- sp_dar_egreso: cierra una hospitalización (regla RN5).
---   1. Verifica que la hospitalización exista y esté activa.
---   2. Verifica RN5: sin pendientes abiertos, estudios sin resultado ni
---      cirugías sin realizar. Si hay, explica cuántos de cada uno.
---   3. Registra el egreso, marca la hospitalización como egresada y
---      deja la cama disponible.
---
+-- sp_dar_egreso
+--   Verifica que la hospitalización esté activa y sin pendientes, estudios
+--   ni cirugías abiertas (RN5); registra el egreso, cierra la
+--   hospitalización y libera la cama.
+--   p_fecha_egreso NULL = fecha actual.
 -- Ejemplo:
---   CALL sp_dar_egreso('HOS-0001', NULL, 'casa', 'Estable, afebril', @egreso);
--- p_fecha_egreso: NULL = hoy.
+--   CALL sp_dar_egreso('HOS-0007', NULL, 'casa', 'Estable', @egreso);
 -- ---------------------------------------------------------------------
 CREATE PROCEDURE sp_dar_egreso(
   IN  p_id_hospitalizacion VARCHAR(20),
@@ -127,7 +105,7 @@ BEGIN
 
   START TRANSACTION;
 
-  -- 1. ¿Existe y está activa? (FOR UPDATE bloquea la fila mientras tanto)
+  -- Estado actual
   SELECT estado, codigo_cama
     INTO v_estado, v_cama
   FROM hospitalizacion
@@ -142,7 +120,7 @@ BEGIN
       SET MESSAGE_TEXT = 'La hospitalización ya tiene egreso.';
   END IF;
 
-  -- 2. RN5, contando cada tipo de bloqueo por separado
+  -- RN5
   SELECT COUNT(*) INTO v_pendientes FROM pendiente
    WHERE id_hospitalizacion = p_id_hospitalizacion AND cumplido = 0;
   SELECT COUNT(*) INTO v_estudios FROM estudio
@@ -157,7 +135,7 @@ BEGIN
     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = v_mensaje;
   END IF;
 
-  -- 3. Registrar el egreso
+  -- Egreso
   SELECT COALESCE(MAX(CAST(SUBSTRING(id_egreso, 5) AS UNSIGNED)), 0) + 1
     INTO v_numero
   FROM egreso;

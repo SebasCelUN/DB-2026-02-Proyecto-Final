@@ -1,20 +1,7 @@
 -- =====================================================================
--- 05 PL · 01_constraints.sql
---
--- Qué hace: agrega las restricciones (constraints) que el motor hace
--- cumplir SOLO, en cada INSERT y UPDATE, sin que nadie las invoque.
---
--- Constraint = toda regla declarada en una tabla. En este proyecto:
---   PRIMARY KEY, FOREIGN KEY, UNIQUE  -> ya venían del parcial (02_Definicion_BD)
---   NOT NULL                          -> el campo es obligatorio
---   DEFAULT                           -> valor que se usa si no se envía uno
---   CHECK                             -> el valor debe cumplir una condición
---
--- Las reglas que dependen de OTRAS filas o tablas (RN1 a RN5) no se pueden
--- escribir como CHECK; esas se implementan con triggers (03_triggers.sql).
---
--- Nota: MySQL hace cumplir los CHECK desde la versión 8.0.16.
--- Para ver todas las restricciones de una tabla: SHOW CREATE TABLE persona;
+-- 05 PL · Constraints
+-- NOT NULL, DEFAULT y CHECK. Las claves primarias, foráneas y UNIQUE
+-- están definidas en 02_Definicion_BD.
 -- =====================================================================
 
 SET NAMES utf8mb4;
@@ -23,15 +10,12 @@ USE `hospital`;
 -- ---------------------------------------------------------------------
 -- Personas
 -- ---------------------------------------------------------------------
--- Un paciente sin identificar se registra como "NN" (práctica habitual
--- en Colombia). El DEFAULT cubre el caso en que no se envía el nombre;
--- el trigger trg_persona_nn (03_triggers.sql) genera además una cédula
--- temporal única (NN-0001, NN-0002...).
+-- Paciente sin identificar: nombre por defecto 'NN'.
 ALTER TABLE `persona`
   MODIFY `nombres`   VARCHAR(60) NOT NULL DEFAULT 'NN',
   MODIFY `apellidos` VARCHAR(60) NOT NULL DEFAULT 'NN',
   ADD CONSTRAINT `chk_persona_sexo`
-    CHECK (`sexo` IN ('F', 'M', 'I'));          -- F, M o I (intersexual)
+    CHECK (`sexo` IN ('F', 'M', 'I'));
 
 ALTER TABLE `paciente`
   ADD CONSTRAINT `chk_paciente_tipo_sangre`
@@ -51,8 +35,6 @@ ALTER TABLE `habitacion`
   MODIFY `piso` INT NOT NULL,
   ADD CONSTRAINT `chk_habitacion_piso` CHECK (`piso` > 0);
 
--- id_habitacion es clave foránea: MySQL solo deja volverla NOT NULL si se
--- desactiva por un momento la revisión de claves foráneas.
 SET FOREIGN_KEY_CHECKS = 0;
 ALTER TABLE `zona_reposo`
   MODIFY `estado`        VARCHAR(20) NOT NULL DEFAULT 'disponible',
@@ -96,7 +78,7 @@ ALTER TABLE `tratamiento`
   MODIFY `hora_fin`    TIME        NOT NULL,
   MODIFY `estado`      VARCHAR(20) NOT NULL DEFAULT 'programado',
   ADD CONSTRAINT `chk_tratamiento_horas`
-    CHECK (`hora_fin` > `hora_inicio`),       -- CHECK que compara dos columnas
+    CHECK (`hora_fin` > `hora_inicio`),
   ADD CONSTRAINT `chk_tratamiento_estado`
     CHECK (`estado` IN ('programado', 'aplicado', 'cancelado'));
 
@@ -131,7 +113,6 @@ ALTER TABLE `estudio`
     CHECK (`tipo` IN ('laboratorio', 'imagen', 'patologia', 'cultivo')),
   ADD CONSTRAINT `chk_estudio_estado`
     CHECK (`estado` IN ('pendiente', 'con_resultado')),
-  -- Un estudio marcado "con_resultado" debe tener el resultado escrito.
   ADD CONSTRAINT `chk_estudio_resultado`
     CHECK (`estado` = 'pendiente' OR `resultado` IS NOT NULL);
 

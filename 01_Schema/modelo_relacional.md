@@ -1,69 +1,70 @@
-# Modelo relacional · Clínica de oncología
+# Modelo relacional
 
-Esquema `hospital` en MySQL 8 con **27 tablas**: 18 entidades, 7 tablas puente (relaciones N:M) y 2 tablas de atributos multivaluados.
+Esquema `hospital` · 27 tablas: 18 entidades, 7 relaciones N:M y 2 atributos multivaluados.
 
-Convenciones: **negrita** = clave primaria · *cursiva* = clave foránea (→ tabla a la que apunta).
-
-Los cambios frente al primer parcial están marcados con 🆕 y se explican al final.
+PK = clave primaria · FK = clave foránea
 
 ## Personas
 
-- persona(**cedula**, nombres 🆕, apellidos 🆕, fecha_nacimiento, sexo)
-- persona_telefono(***cedula*** → persona, **telefono**) · multivaluado
-- paciente(***cedula*** → persona, eps, tipo_sangre) · subclase
-- medico(***cedula*** → persona, registro_medico UNIQUE, especialidad, cargo) · subclase
+| Tabla | PK | Atributos | FK |
+|---|---|---|---|
+| persona | cedula | nombres, apellidos, fecha_nacimiento, sexo | |
+| persona_telefono | cedula, telefono | | cedula → persona |
+| paciente | cedula | eps, tipo_sangre | cedula → persona |
+| medico | cedula | registro_medico (único), especialidad, cargo | cedula → persona |
 
 ## Infraestructura
 
-- habitacion(**id_habitacion**, piso)
-- zona_reposo(**codigo_zona**, estado, trendelenburg, *id_habitacion* → habitacion) · superclase
-- cama(***codigo_zona*** → zona_reposo, sistema_oxigeno_acoplado, ruedas, barandas) · subclase
-- silla(***codigo_zona*** → zona_reposo, calefaccion, reclinable, puertos_carga, apoya_brazos) · subclase
+| Tabla | PK | Atributos | FK |
+|---|---|---|---|
+| habitacion | id_habitacion | piso | |
+| zona_reposo | codigo_zona | estado, trendelenburg | id_habitacion → habitacion |
+| cama | codigo_zona | sistema_oxigeno_acoplado, ruedas, barandas | codigo_zona → zona_reposo |
+| silla | codigo_zona | calefaccion, reclinable, puertos_carga, apoya_brazos | codigo_zona → zona_reposo |
 
 ## Hospitalización
 
-- hospitalizacion(**id_hospitalizacion**, num_registro UNIQUE, fecha_ingreso, tipo_ingreso, plan, estado, *cedula_paciente* → paciente, *codigo_cama* → cama)
-- egreso(**id_egreso**, fecha_egreso, destino, condicion, *id_hospitalizacion* → hospitalizacion UNIQUE) · relación 1:1
-- pendiente(**id_pendiente**, descripcion, fecha_registro, cumplido, *id_hospitalizacion* → hospitalizacion)
-- diagnostico(**codigo_cie10**, descripcion)
-- hospitalizacion_diagnostico(***id_hospitalizacion*** → hospitalizacion, ***codigo_cie10*** → diagnostico) · N:M
-- medico_hospitalizacion(***cedula_medico*** → medico, ***id_hospitalizacion*** → hospitalizacion) · N:M
+| Tabla | PK | Atributos | FK |
+|---|---|---|---|
+| hospitalizacion | id_hospitalizacion | num_registro (único), fecha_ingreso, tipo_ingreso, plan, estado | cedula_paciente → paciente, codigo_cama → cama |
+| egreso | id_egreso | fecha_egreso, destino, condicion | id_hospitalizacion → hospitalizacion (único) |
+| pendiente | id_pendiente | descripcion, fecha_registro, cumplido | id_hospitalizacion → hospitalizacion |
+| diagnostico | codigo_cie10 | descripcion | |
+| hospitalizacion_diagnostico | id_hospitalizacion, codigo_cie10 | | id_hospitalizacion → hospitalizacion, codigo_cie10 → diagnostico |
+| medico_hospitalizacion | cedula_medico, id_hospitalizacion | | cedula_medico → medico, id_hospitalizacion → hospitalizacion |
 
-## Tratamiento (quimioterapia)
+## Tratamiento
 
-- tratamiento(**id_ciclo**, fecha, hora_inicio 🆕, hora_fin 🆕, tipo_ciclo, protocolo_quimioterapia, estado, *cedula_paciente* → paciente, *cedula_medico* → medico, *codigo_silla* → silla, *codigo_cie10* → diagnostico)
-- seguimiento_post_cita(**id_seguimiento**, fecha_salida, destino_salida, *id_ciclo* → tratamiento UNIQUE) · relación 1:1
-- seguimiento_sintoma(***id_seguimiento*** → seguimiento_post_cita, **sintoma**) · multivaluado
+| Tabla | PK | Atributos | FK |
+|---|---|---|---|
+| tratamiento | id_ciclo | fecha, hora_inicio, hora_fin, tipo_ciclo, protocolo_quimioterapia, estado | cedula_paciente → paciente, cedula_medico → medico, codigo_silla → silla, codigo_cie10 → diagnostico |
+| seguimiento_post_cita | id_seguimiento | fecha_salida, destino_salida | id_ciclo → tratamiento (único) |
+| seguimiento_sintoma | id_seguimiento, sintoma | | id_seguimiento → seguimiento_post_cita |
 
 ## Cirugías
 
-- cirugia(**id_cirugia**, fecha, descripcion, realizada, *id_hospitalizacion* → hospitalizacion)
-- procedimiento(**codigo_procedimiento**, nombre UNIQUE)
-- cirugia_procedimiento(***id_cirugia*** → cirugia, ***codigo_procedimiento*** → procedimiento) · N:M
-- medico_cirugia(***cedula_medico*** → medico, ***id_cirugia*** → cirugia) · N:M
+| Tabla | PK | Atributos | FK |
+|---|---|---|---|
+| cirugia | id_cirugia | fecha, descripcion, realizada | id_hospitalizacion → hospitalizacion |
+| procedimiento | codigo_procedimiento | nombre (único) | |
+| cirugia_procedimiento | id_cirugia, codigo_procedimiento | | id_cirugia → cirugia, codigo_procedimiento → procedimiento |
+| medico_cirugia | cedula_medico, id_cirugia | | cedula_medico → medico, id_cirugia → cirugia |
 
-## Seguimiento: complicaciones, estudios y masas
+## Complicaciones, estudios y masas
 
-- complicacion(**id_complicacion**, tipo, fecha, descripcion, resuelta, *id_hospitalizacion* → hospitalizacion)
-- estudio(**id_estudio**, tipo, fecha_solicitud, descripcion, estado, resultado, *cedula_paciente* → paciente, *id_hospitalizacion* → hospitalizacion NULL)
-- masa(**id_masa**, localizacion, naturaleza, tamano_cm3, fecha_deteccion, estado_extraccion, *cedula_paciente* → paciente)
-- cirugia_masa(***id_cirugia*** → cirugia, ***id_masa*** → masa) · N:M
-- estudio_masa 🆕(***id_estudio*** → estudio, ***id_masa*** → masa) · N:M
-- complicacion_estudio 🆕(***id_complicacion*** → complicacion, ***id_estudio*** → estudio) · N:M
+| Tabla | PK | Atributos | FK |
+|---|---|---|---|
+| complicacion | id_complicacion | tipo, fecha, descripcion, resuelta | id_hospitalizacion → hospitalizacion |
+| estudio | id_estudio | tipo, fecha_solicitud, descripcion, estado, resultado | cedula_paciente → paciente, id_hospitalizacion → hospitalizacion |
+| masa | id_masa | localizacion, naturaleza, tamano_cm3, fecha_deteccion, estado_extraccion | cedula_paciente → paciente |
+| cirugia_masa | id_cirugia, id_masa | | id_cirugia → cirugia, id_masa → masa |
+| estudio_masa | id_estudio, id_masa | | id_estudio → estudio, id_masa → masa |
+| complicacion_estudio | id_complicacion, id_estudio | | id_complicacion → complicacion, id_estudio → estudio |
 
-## Atributos derivados (no se guardan, se calculan con funciones)
+## Atributos derivados
 
-| Atributo | Función |
+| Atributo | Cálculo |
 |---|---|
-| edad (Persona) | `fn_edad(fecha_nacimiento)` |
-| dias_estancia (Hospitalización) | `fn_dias_estancia(id_hospitalizacion)` |
-| dias_desde_inicio (Tratamiento) | `fn_dias_desde_inicio(fecha)` |
-
-## Cambios frente al primer parcial
-
-| Cambio | Motivo |
-|---|---|
-| `persona.nombre` → `nombres` + `apellidos` | Registro real en Colombia y concatenación del nombre completo |
-| `tratamiento.hora_inicio`, `hora_fin` | Sin horas no se puede validar RN1 (cruce de horarios en una silla) |
-| Tablas `estudio_masa` y `complicacion_estudio` | Estaban en el diseño del parcial (27 tablas) pero faltaban en el script exportado (25 tablas) |
-| NOT NULL, DEFAULT y CHECK | Restricciones de dominio; ver `05_PL/01_constraints.sql` |
+| edad | `fn_edad(fecha_nacimiento)` |
+| dias_estancia | `fn_dias_estancia(id_hospitalizacion)` |
+| dias_desde_inicio | `fn_dias_desde_inicio(fecha)` |
