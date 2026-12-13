@@ -8,6 +8,8 @@ import Camas from './paginas/Camas.jsx';
 import Resumen from './paginas/Resumen.jsx';
 import Alertas from './paginas/Alertas.jsx';
 import Paciente from './paginas/Paciente.jsx';
+import Agenda from './paginas/Agenda.jsx';
+import Pacientes from './paginas/Pacientes.jsx';
 
 export default function App() {
   return (
@@ -35,6 +37,8 @@ function Protegida() {
           <Route path="/resumen" element={<Resumen />} />
           <Route path="/alertas" element={<Alertas />} />
           <Route path="/pacientes/:id" element={<Paciente />} />
+          <Route path="/pacientes" element={<Pacientes />} />
+          <Route path="/agenda" element={<Agenda />} />
           <Route path="*" element={<Navigate to={inicioDe(u)} replace />} />
         </Routes>
       </main>
@@ -72,6 +76,8 @@ function Encabezado() {
           <NavLink to="/camas" className={enlace}>Camas</NavLink>
           <NavLink to="/resumen" className={enlace}>Panel de resumen</NavLink>
           <NavLink to="/alertas" className={enlace}>Alertas</NavLink>
+          <NavLink to="/agenda" className={enlace}>Agenda de quimioterapia</NavLink>
+          <NavLink to="/pacientes" end className={enlace}>Pacientes</NavLink>
         </div>
       </nav>
     </>

@@ -6,6 +6,8 @@ import { useSesion } from '../sesion.jsx';
 import { Accion, Alerta, AvisoOk, SinAcceso } from '../componentes/Ui.jsx';
 import { fecha, ubicacionCorta } from '../formato.js';
 import Egreso from './Egreso.jsx';
+import Trasladar from './Trasladar.jsx';
+import Ciclo from './Ciclo.jsx';
 
 const Hecho = ({ texto = 'Cumplido' }) => (
   <span className="cumplido">
@@ -28,14 +30,14 @@ export default function Paciente() {
   const { sesion } = useSesion();
   const u = sesion.usuario;
   const { datos, error, recargar } = usarDatos(`/hospitalizaciones/${id}`);
-  const [egreso, setEgreso] = useState(false);
+  const [modal, setModal] = useState(null);
   const [aviso, setAviso] = useState('');
   const [fallo, setFallo] = useState('');
 
-  const accion = async (ruta, metodo, texto) => {
+  const accion = async (ruta, metodo, texto, cuerpo) => {
     setFallo('');
     try {
-      await api(ruta, { metodo });
+      await api(ruta, { metodo, cuerpo });
       setAviso(texto);
       recargar();
     } catch (e) {
@@ -49,7 +51,7 @@ export default function Paciente() {
   if (error) return <>{volver}<Alerta titulo="No se pudo abrir">{error.message}</Alerta></>;
   if (!datos) return <p className="cargando">Cargando…</p>;
   if (datos.sinAcceso) return <>{volver}<SinAcceso que="la información de este paciente" /></>;
-  const { info, medicos, pendientes, estudios, cirugias, tratamientos } = datos;
+  const { info, diagnosticos, medicos, pendientes, estudios, cirugias, tratamientos } = datos;
 
   return (
     <>
@@ -61,17 +63,29 @@ export default function Paciente() {
             <h1 style={{ fontSize: 28 }}>{info.paciente}</h1>
             <span className="suave">{info.num_registro} · CC {info.cedula_paciente}{info.edad != null && ` · ${info.edad} años`}</span>
           </div>
-          <Accion permitido={u.permisos.darEgreso} texto="Dar egreso" accion="dar egresos" rol={u.rol} onClick={() => setEgreso(true)} />
+          <div className="acciones">
+            <Accion secundario permitido={u.permisos.trasladar} texto="Trasladar" accion="trasladar pacientes" rol={u.rol} onClick={() => setModal('trasladar')} />
+            <Accion secundario permitido={u.permisos.programarCiclo} texto="Programar ciclo" accion="programar ciclos de quimioterapia" rol={u.rol} onClick={() => setModal('ciclo')} />
+            <Accion permitido={u.permisos.darEgreso} texto="Dar egreso" accion="dar egresos" rol={u.rol} onClick={() => setModal('egreso')} />
+          </div>
         </div>
         <div className="ficha-datos">
           <div className="dato"><span>Ubicación</span><strong>{ubicacionCorta(info.ubicacion)}</strong></div>
           <div className="dato"><span>Ingreso</span><strong>{fecha(info.fecha_ingreso)}</strong></div>
           <div className="dato"><span>Estancia</span><strong>{info.dias_estancia} días</strong></div>
-          <div className="dato"><span>Diagnósticos</span><strong>{info.diagnosticos || '—'}</strong></div>
           <div className="dato"><span>EPS</span><strong>{info.eps || '—'}</strong></div>
         </div>
       </section>
       <div className="tarjetas">
+        <Tarjeta titulo="Diagnósticos" r={diagnosticos} vacio="Sin diagnósticos.">
+          {diagnosticos.datos?.map((d) => (
+            <div className="renglon" key={d.codigo_cie10}>
+              <Dos a={d.descripcion} b={d.codigo_cie10} />
+              <Accion chico secundario permitido={u.permisos.quitarDiagnostico} texto="Quitar" accion="quitar diagnósticos" rol={u.rol}
+                onClick={() => accion(`/hospitalizaciones/${id}/diagnosticos/${d.codigo_cie10}`, 'DELETE', 'Diagnóstico retirado.')} />
+            </div>
+          ))}
+        </Tarjeta>
         <Tarjeta titulo="Médicos asignados" r={medicos} vacio="Sin médicos asignados.">
           {medicos.datos?.map((m) => (
             <div className="renglon" key={m.cedula_medico}>
@@ -85,10 +99,14 @@ export default function Paciente() {
           {pendientes.datos?.map((p) => (
             <div className="renglon" key={p.id_pendiente}>
               <Dos a={p.descripcion} b={`Registrado ${fecha(p.fecha_registro)}`} />
-              {p.cumplido ? <Hecho /> : (
-                <Accion chico secundario permitido={u.permisos.marcarPendiente} texto="Marcar cumplido" accion="marcar pendientes" rol={u.rol}
-                  onClick={() => accion(`/pendientes/${p.id_pendiente}`, 'PATCH', 'Pendiente marcado como cumplido.')} />
-              )}
+              <div className="acciones" style={{ gap: 8 }}>
+                {p.cumplido ? <Hecho /> : (
+                  <Accion chico secundario permitido={u.permisos.marcarPendiente} texto="Marcar cumplido" accion="marcar pendientes" rol={u.rol}
+                    onClick={() => accion(`/pendientes/${p.id_pendiente}`, 'PATCH', 'Pendiente marcado como cumplido.')} />
+                )}
+                <Accion chico secundario permitido={u.permisos.eliminarPendiente} texto="Eliminar" accion="eliminar pendientes" rol={u.rol}
+                  onClick={() => accion(`/pendientes/${p.id_pendiente}`, 'DELETE', 'Pendiente eliminado.')} />
+              </div>
             </div>
           ))}
         </Tarjeta>
@@ -112,14 +130,29 @@ export default function Paciente() {
           {tratamientos.datos?.map((t) => (
             <div className="renglon" key={t.id_ciclo}>
               <Dos a={`${t.protocolo_quimioterapia || t.tipo_ciclo}`} b={`Silla ${t.codigo_silla} · ${fecha(t.fecha)} · ${t.hora_inicio || ''}–${t.hora_fin || ''}`} />
-              <span className={'etiqueta-estado' + (t.estado === 'programado' ? ' azul' : '')}>{t.estado}</span>
+              {t.estado === 'programado' ? (
+                <div className="acciones" style={{ gap: 8 }}>
+                  <Accion chico secundario permitido={u.permisos.cambiarEstadoCiclo} texto="Aplicado" accion="cambiar el estado de los ciclos" rol={u.rol}
+                    onClick={() => accion(`/ciclos/${t.id_ciclo}`, 'PATCH', 'Ciclo marcado como aplicado.', { estado: 'aplicado' })} />
+                  <Accion chico secundario permitido={u.permisos.cambiarEstadoCiclo} texto="Cancelar" accion="cambiar el estado de los ciclos" rol={u.rol}
+                    onClick={() => accion(`/ciclos/${t.id_ciclo}`, 'PATCH', 'Ciclo cancelado.', { estado: 'cancelado' })} />
+                </div>
+              ) : <span className={'etiqueta-estado' + (t.estado === 'aplicado' ? ' azul' : '')}>{t.estado}</span>}
             </div>
           ))}
         </Tarjeta>
       </div>
-      {egreso && (
-        <Egreso info={info} onCerrar={() => setEgreso(false)}
-          onListo={() => { setEgreso(false); ir('/censo'); }} />
+      {modal === 'egreso' && (
+        <Egreso info={info} onCerrar={() => setModal(null)}
+          onListo={() => { setModal(null); ir('/censo'); }} />
+      )}
+      {modal === 'trasladar' && (
+        <Trasladar info={info} onCerrar={() => setModal(null)}
+          onListo={(c) => { setModal(null); setAviso(`Paciente trasladado a la cama ${c}.`); recargar(); }} />
+      )}
+      {modal === 'ciclo' && (
+        <Ciclo info={info} diagnosticos={diagnosticos.datos || []} onCerrar={() => setModal(null)}
+          onListo={(c) => { setModal(null); setAviso(`Ciclo programado (${c}).`); recargar(); }} />
       )}
       {aviso && <AvisoOk texto={aviso} onFin={() => setAviso('')} />}
     </>

@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { usarDatos } from '../usarDatos.js';
 import { Conteo, SinAcceso } from '../componentes/Ui.jsx';
-import { ESTADO_MASA, fecha, ubicacionCorta } from '../formato.js';
+import { fecha, ubicacionCorta } from '../formato.js';
 
 const Titulo = ({ texto, n }) => (
   <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -56,16 +56,18 @@ export default function Alertas() {
               <thead><tr>
                 <th scope="col" style={{ width: '30%' }}>Paciente</th>
                 <th scope="col" style={{ width: '36%' }}>Localización</th>
-                <th scope="col" style={{ width: '18%' }}>Estado</th>
                 <th scope="col" style={{ width: '16%' }}>Detectada</th>
+                <th scope="col" style={{ width: '18%' }}>Cirugía</th>
               </tr></thead>
               <tbody>
                 {masas.datos.map((m) => (
-                  <tr key={m.id_masa}>
-                    <td><Paciente id={m.id_hospitalizacion} nombre={m.paciente} /></td>
+                  <tr key={m.id_masa + (m.id_cirugia || '')}>
+                    <td><strong>{m.paciente}</strong></td>
                     <td>{m.localizacion}</td>
-                    <td><span className={'etiqueta-estado' + (m.estado_extraccion === 'sin_extraer' ? ' rojo' : '')}>{ESTADO_MASA[m.estado_extraccion]}</span></td>
                     <td>{fecha(m.fecha_deteccion)}</td>
+                    <td>{m.id_cirugia
+                      ? <span className="etiqueta-estado azul">Programada {m.fecha_cirugia ? fecha(m.fecha_cirugia) : ''}</span>
+                      : <span className="etiqueta-estado rojo">Sin programar</span>}</td>
                   </tr>
                 ))}
                 {!masas.datos.length && <tr><td colSpan={4} className="vacio">No hay masas malignas pendientes de extracción.</td></tr>}

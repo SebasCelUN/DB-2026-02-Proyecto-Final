@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { api } from '../api.js';
 import { Alerta, Campo, Modal, Seleccion } from '../componentes/Ui.jsx';
+import { EPS } from '../formato.js';
 
-const EPS = ['Sanitas', 'Nueva EPS', 'Sura', 'Compensar', 'Famisanar', 'Salud Total', 'Coosalud'];
+
 const SANGRE = ['O+', 'O-', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-'];
 
 export default function Registrar({ onCerrar, onListo }) {
