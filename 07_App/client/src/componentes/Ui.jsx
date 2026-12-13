@@ -94,7 +94,7 @@ export function Modal({ titulo, onCerrar, children, pie }) {
           </button>
         </div>
         <div className="modal-cuerpo">{children}</div>
-        <div className="modal-pie">{pie}</div>
+        {pie && <div className="modal-pie">{pie}</div>}
       </div>
     </div>
   );

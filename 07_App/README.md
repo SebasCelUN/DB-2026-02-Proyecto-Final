@@ -54,6 +54,10 @@ Las contraseñas están en el README principal y en `06_Admon/roles_usuarios_per
 | Hospitalizar en la cama 803A | Coordinación | RN3: cama en mantenimiento |
 | Dar egreso a un paciente con pendientes | Coordinación | RN5: `sp_dar_egreso` rechaza el egreso |
 | Marcar pendiente cumplido | Enfermería | UPDATE permitido para su rol |
+| Asignar un médico a una hospitalización | Coordinación | INSERT en `medico_hospitalizacion`; repetirlo da error de duplicado |
+| Poner una cama libre en mantenimiento | Coordinación o Enfermería | UPDATE de `estado` en `zona_reposo` |
+| Solicitar estudio y registrar su resultado | Residente | INSERT y UPDATE en `estudio` |
+| Agregar pendiente y registrar salida de un ciclo con síntomas | Enfermería | INSERT en `pendiente`, `seguimiento_post_cita` y `seguimiento_sintoma` (atributo multivaluado) |
 | Pasar el mouse sobre Hospitalizar o Dar egreso | Enfermería | Botones en gris: su usuario de MySQL no tiene el permiso |
 | Abrir Alertas | Enfermería | Su rol no tiene SELECT sobre `masa` ni `cirugia`: la app lo indica |
 | Registrar paciente sin identificar (NN) | Admisiones | Trigger `trg_persona_nn` genera el código NN-000X |

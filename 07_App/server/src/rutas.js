@@ -187,11 +187,16 @@ api.get('/hospitalizaciones/:id', envolver('ver este paciente', async (req, res)
     leer(pool, `SELECT id_cirugia, fecha, descripcion, realizada
                 FROM cirugia WHERE id_hospitalizacion = ?
                 ORDER BY fecha`, [id]),
-    leer(pool, `SELECT id_ciclo, fecha, TIME_FORMAT(hora_inicio, '%H:%i') AS hora_inicio,
-                       TIME_FORMAT(hora_fin, '%H:%i') AS hora_fin, tipo_ciclo,
-                       protocolo_quimioterapia, estado, codigo_silla
-                FROM tratamiento WHERE cedula_paciente = ?
-                ORDER BY fecha`, [h.cedula_paciente])
+    leer(pool, `SELECT t.id_ciclo, t.fecha, TIME_FORMAT(t.hora_inicio, '%H:%i') AS hora_inicio,
+                       TIME_FORMAT(t.hora_fin, '%H:%i') AS hora_fin, t.tipo_ciclo,
+                       t.protocolo_quimioterapia, t.estado, t.codigo_silla,
+                       s.id_seguimiento, s.fecha_salida, s.destino_salida,
+                       (SELECT GROUP_CONCAT(ss.sintoma ORDER BY ss.sintoma SEPARATOR ',')
+                          FROM seguimiento_sintoma ss WHERE ss.id_seguimiento = s.id_seguimiento) AS sintomas
+                FROM tratamiento t
+                LEFT JOIN seguimiento_post_cita s ON s.id_ciclo = t.id_ciclo
+                WHERE t.cedula_paciente = ?
+                ORDER BY t.fecha`, [h.cedula_paciente])
   ]);
   res.json({ info: h, diagnosticos, medicos, pendientes, estudios, cirugias, tratamientos });
 }));
@@ -384,4 +389,119 @@ api.get('/agenda', envolver('ver la agenda', async (req, res) => {
     FROM vista_agenda_quimio
     ORDER BY fecha, hora_inicio`);
   res.json(r);
+}));
+
+// ---------------------------------------------------------------------
+// Atención clínica: médicos, pendientes, estudios y seguimiento
+// ---------------------------------------------------------------------
+// Siguiente código con prefijo (PEN-001, EST-001, SEG-001), como en 02_dml_app.sql.
+async function siguienteId(conn, tabla, columna, prefijo) {
+  const [[f]] = await conn.query(
+    `SELECT CONCAT(?, LPAD(COALESCE(MAX(CAST(SUBSTRING(??, ?) AS UNSIGNED)), 0) + 1, 3, '0')) AS id FROM ??`,
+    [prefijo, columna, prefijo.length + 1, tabla]);
+  return f.id;
+}
+
+api.post('/hospitalizaciones/:id/medicos', envolver('asignar médicos', async (req, res) => {
+  await req.sesion.pool.query(
+    'INSERT INTO medico_hospitalizacion (cedula_medico, id_hospitalizacion) VALUES (?, ?)',
+    [req.body.cedula, req.params.id]);
+  res.status(201).json({ ok: true });
+}));
+
+api.get('/opciones/medicos', envolver('asignar médicos', async (req, res) => {
+  res.json(await leer(req.sesion.pool, `
+    SELECT m.cedula, CONCAT(p.nombres, ' ', p.apellidos) AS nombre, m.especialidad, m.cargo
+    FROM medico m JOIN persona p ON p.cedula = m.cedula ORDER BY nombre`));
+}));
+
+api.post('/hospitalizaciones/:id/pendientes', envolver('agregar pendientes', async (req, res) => {
+  const descripcion = String(req.body.descripcion || '').trim();
+  if (!descripcion) throw new ErrorApp(400, 'Escriba el pendiente.', 'datos');
+  const conn = await req.sesion.pool.getConnection();
+  try {
+    const id = await siguienteId(conn, 'pendiente', 'id_pendiente', 'PEN-');
+    await conn.query(
+      `INSERT INTO pendiente (id_pendiente, descripcion, fecha_registro, cumplido, id_hospitalizacion)
+       VALUES (?, ?, CURDATE(), 0, ?)`, [id, descripcion, req.params.id]);
+    res.status(201).json({ id });
+  } finally {
+    conn.release();
+  }
+}));
+
+api.post('/hospitalizaciones/:id/estudios', envolver('solicitar estudios', async (req, res) => {
+  const b = req.body;
+  if (!String(b.descripcion || '').trim()) throw new ErrorApp(400, 'Describa el estudio.', 'datos');
+  const conn = await req.sesion.pool.getConnection();
+  try {
+    const id = await siguienteId(conn, 'estudio', 'id_estudio', 'EST-');
+    await conn.query(
+      `INSERT INTO estudio (id_estudio, tipo, fecha_solicitud, descripcion, estado, cedula_paciente, id_hospitalizacion)
+       VALUES (?, ?, CURDATE(), ?, 'pendiente', ?, ?)`,
+      [id, b.tipo, b.descripcion.trim(), b.cedulaPaciente, req.params.id]);
+    res.status(201).json({ id });
+  } finally {
+    conn.release();
+  }
+}));
+
+api.patch('/estudios/:id', envolver('registrar resultados', async (req, res) => {
+  const resultado = String(req.body.resultado || '').trim();
+  if (!resultado) throw new ErrorApp(400, 'Escriba el resultado.', 'datos');
+  const [r] = await req.sesion.pool.query(
+    "UPDATE estudio SET estado = 'con_resultado', resultado = ? WHERE id_estudio = ?",
+    [resultado, req.params.id]);
+  res.json({ actualizados: r.affectedRows });
+}));
+
+api.post('/ciclos/:id/seguimiento', envolver('registrar seguimientos', async (req, res) => {
+  const b = req.body;
+  if (!b.fechaSalida || !b.destino) throw new ErrorApp(400, 'Indique la fecha y el destino de salida.', 'datos');
+  const sintomas = [...new Set((b.sintomas || []).map((x) => String(x).trim().toLowerCase()).filter(Boolean))];
+  const conn = await req.sesion.pool.getConnection();
+  try {
+    await conn.beginTransaction();
+    const id = await siguienteId(conn, 'seguimiento_post_cita', 'id_seguimiento', 'SEG-');
+    await conn.query(
+      'INSERT INTO seguimiento_post_cita (id_seguimiento, fecha_salida, destino_salida, id_ciclo) VALUES (?, ?, ?, ?)',
+      [id, b.fechaSalida, b.destino, req.params.id]);
+    for (const s of sintomas) {
+      await conn.query('INSERT INTO seguimiento_sintoma (id_seguimiento, sintoma) VALUES (?, ?)', [id, s]);
+    }
+    await conn.commit();
+    res.status(201).json({ id });
+  } catch (err) {
+    await conn.rollback().catch(() => {});
+    throw err;
+  } finally {
+    conn.release();
+  }
+}));
+
+api.post('/seguimientos/:id/sintomas', envolver('registrar síntomas', async (req, res) => {
+  const sintoma = String(req.body.sintoma || '').trim().toLowerCase();
+  if (!sintoma) throw new ErrorApp(400, 'Escriba el síntoma.', 'datos');
+  await req.sesion.pool.query('INSERT INTO seguimiento_sintoma (id_seguimiento, sintoma) VALUES (?, ?)',
+    [req.params.id, sintoma]);
+  res.status(201).json({ ok: true });
+}));
+
+api.delete('/seguimientos/:id/sintomas/:sintoma', envolver('eliminar síntomas', async (req, res) => {
+  const [r] = await req.sesion.pool.query(
+    'DELETE FROM seguimiento_sintoma WHERE id_seguimiento = ? AND sintoma = ?',
+    [req.params.id, req.params.sintoma]);
+  res.json({ eliminados: r.affectedRows });
+}));
+
+// Poner una cama en mantenimiento o devolverla a disponible.
+api.patch('/camas/:codigo', envolver('cambiar el estado de las camas', async (req, res) => {
+  const estado = req.body.estado;
+  const desde = { mantenimiento: 'disponible', disponible: 'mantenimiento' }[estado];
+  if (!desde) throw new ErrorApp(400, 'Estado no válido.', 'datos');
+  const [r] = await req.sesion.pool.query(
+    'UPDATE zona_reposo SET estado = ? WHERE codigo_zona = ? AND estado = ?',
+    [estado, req.params.codigo, desde]);
+  if (!r.affectedRows) throw new ErrorApp(409, `La cama no está ${desde === 'disponible' ? 'libre' : 'en mantenimiento'}. Actualice la página.`, 'estado');
+  res.json({ ok: true });
 }));

@@ -51,7 +51,15 @@ export async function leerPermisos(pool) {
       eliminarPendiente: tiene(lista, 'DELETE', 'pendiente'),
       cambiarEstadoCiclo: tiene(lista, 'UPDATE', 'tratamiento'),
       editarEps: tiene(lista, 'UPDATE', 'paciente'),
-      quitarTelefono: tiene(lista, 'DELETE', 'persona_telefono')
+      quitarTelefono: tiene(lista, 'DELETE', 'persona_telefono'),
+      asignarMedico: tiene(lista, 'INSERT', 'medico_hospitalizacion'),
+      agregarPendiente: tiene(lista, 'INSERT', 'pendiente'),
+      solicitarEstudio: tiene(lista, 'INSERT', 'estudio'),
+      registrarResultado: tiene(lista, 'UPDATE', 'estudio'),
+      registrarSeguimiento: tiene(lista, 'INSERT', 'seguimiento_post_cita'),
+      agregarSintoma: tiene(lista, 'INSERT', 'seguimiento_sintoma'),
+      quitarSintoma: tiene(lista, 'DELETE', 'seguimiento_sintoma'),
+      camaMantenimiento: tiene(lista, 'UPDATE', 'zona_reposo')
     };
   } finally {
     conn.release();

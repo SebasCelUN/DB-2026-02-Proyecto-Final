@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { usarDatos } from '../usarDatos.js';
 import { useSesion } from '../sesion.jsx';
-import { AvisoOk, Seleccion, SinAcceso } from '../componentes/Ui.jsx';
+import { api } from '../api.js';
+import { Accion, Alerta, AvisoOk, Modal, Seleccion, SinAcceso } from '../componentes/Ui.jsx';
 import Hospitalizar from './Hospitalizar.jsx';
 
 export default function Camas() {
@@ -11,6 +12,19 @@ export default function Camas() {
   const [piso, setPiso] = useState('');
   const [cama, setCama] = useState(null);
   const [aviso, setAviso] = useState('');
+  const [elegida, setElegida] = useState(null);
+  const [fallo, setFallo] = useState('');
+  const perm = u.permisos;
+
+  async function cambiarEstado(c, estado) {
+    setFallo('');
+    try {
+      await api(`/camas/${encodeURIComponent(c.codigo_zona)}`, { metodo: 'PATCH', cuerpo: { estado } });
+      setElegida(null);
+      setAviso(estado === 'mantenimiento' ? `Cama ${c.codigo_zona} en mantenimiento.` : `Cama ${c.codigo_zona} disponible.`);
+      recargar();
+    } catch (e) { setFallo(e.message); }
+  }
 
   const filas = datos?.datos || [];
   const pisos = [...new Set(filas.map((c) => String(c.piso)))];
@@ -42,11 +56,17 @@ export default function Camas() {
             </div>
             <div className="camas">
               {camas.map((c) => {
-                if (c.estado === 'disponible') {
-                  return u.permisos.hospitalizar
-                    ? <button key={c.codigo_zona} type="button" className="cama" onClick={() => setCama(c.codigo_zona)}
-                        title="Hospitalizar en esta cama">{c.codigo_zona}</button>
-                    : <span key={c.codigo_zona} className="cama">{c.codigo_zona}</span>;
+                const usable = (c.estado === 'disponible' && (perm.hospitalizar || perm.camaMantenimiento))
+                  || (c.estado === 'mantenimiento' && perm.camaMantenimiento);
+                if (c.estado === 'disponible' && !usable) {
+                  return <span key={c.codigo_zona} className="cama">{c.codigo_zona}</span>;
+                }
+                if (usable) {
+                  return (
+                    <button key={c.codigo_zona} type="button" className={'cama' + (c.estado === 'mantenimiento' ? ' cama-mant' : '')}
+                      onClick={() => { setFallo(''); setElegida(c); }}
+                      title={c.estado === 'mantenimiento' ? 'En mantenimiento' : 'Cama libre'}>{c.codigo_zona}</button>
+                  );
                 }
                 const motivo = c.estado === 'mantenimiento' ? 'En mantenimiento' : `Ocupada por ${c.paciente || 'un paciente'}`;
                 return (
@@ -60,6 +80,24 @@ export default function Camas() {
           </section>
         );
       })}
+      {elegida && (
+        <Modal titulo={`Cama ${elegida.codigo_zona}`} onCerrar={() => setElegida(null)}>
+          {fallo && <Alerta titulo="No se pudo cambiar">{fallo}</Alerta>}
+          <div className="acciones-cama">
+            {elegida.estado === 'disponible' ? (
+              <>
+                <Accion permitido={perm.hospitalizar} texto="Hospitalizar aquí" accion="hospitalizar" rol={u.rol}
+                  onClick={() => { setCama(elegida.codigo_zona); setElegida(null); }} />
+                <Accion permitido={perm.camaMantenimiento} secundario texto="Poner en mantenimiento" accion="cambiar el estado de las camas" rol={u.rol}
+                  onClick={() => cambiarEstado(elegida, 'mantenimiento')} />
+              </>
+            ) : (
+              <Accion permitido={perm.camaMantenimiento} texto="Marcar disponible" accion="cambiar el estado de las camas" rol={u.rol}
+                onClick={() => cambiarEstado(elegida, 'disponible')} />
+            )}
+          </div>
+        </Modal>
+      )}
       {cama && (
         <Hospitalizar camaInicial={cama} onCerrar={() => setCama(null)}
           onListo={(id) => { setCama(null); setAviso(`Paciente hospitalizado (${id}).`); recargar(); }} />
