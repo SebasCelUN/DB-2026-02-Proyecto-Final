@@ -1018,18 +1018,74 @@ DELIMITER ;
 
 -- =====================================================================
 -- 05 PL · Procedimientos almacenados
--- sp_hospitalizar: ingreso de un paciente a una cama.
--- sp_dar_egreso:   cierre de una hospitalización (valida RN5).
+-- sp_registrar_paciente: registro de persona, paciente y teléfono.
+-- sp_hospitalizar:       ingreso de un paciente a una cama.
+-- sp_trasladar_paciente: cambio de cama de una hospitalización activa.
+-- sp_programar_ciclo:    programación de un ciclo de quimioterapia.
+-- sp_dar_egreso:         cierre de una hospitalización (valida RN5).
 -- Cada procedimiento se ejecuta como una transacción.
 -- =====================================================================
 
 SET NAMES utf8mb4;
 USE `hospital`;
 
+DROP PROCEDURE IF EXISTS sp_registrar_paciente;
 DROP PROCEDURE IF EXISTS sp_hospitalizar;
+DROP PROCEDURE IF EXISTS sp_trasladar_paciente;
+DROP PROCEDURE IF EXISTS sp_programar_ciclo;
 DROP PROCEDURE IF EXISTS sp_dar_egreso;
 
 DELIMITER $$
+
+-- ---------------------------------------------------------------------
+-- sp_registrar_paciente
+--   Registra la persona, el paciente y su teléfono. Si la cédula es NULL
+--   se registra como paciente sin identificar y devuelve la cédula NN.
+-- Ejemplo:
+--   CALL sp_registrar_paciente('1015432198', 'María Fernanda', 'López Guerrero',
+--        '1979-05-17', 'F', 'Sura', 'A+', '3216549870', @cedula);
+-- ---------------------------------------------------------------------
+CREATE PROCEDURE sp_registrar_paciente(
+  IN  p_cedula           VARCHAR(20),
+  IN  p_nombres          VARCHAR(60),
+  IN  p_apellidos        VARCHAR(60),
+  IN  p_fecha_nacimiento DATE,
+  IN  p_sexo             VARCHAR(20),
+  IN  p_eps              VARCHAR(50),
+  IN  p_tipo_sangre      VARCHAR(5),
+  IN  p_telefono         VARCHAR(20),
+  OUT p_cedula_registrada VARCHAR(20)
+)
+BEGIN
+  DECLARE EXIT HANDLER FOR SQLEXCEPTION
+  BEGIN
+    ROLLBACK;
+    RESIGNAL;
+  END;
+
+  START TRANSACTION;
+
+  INSERT INTO persona (cedula, nombres, apellidos, fecha_nacimiento, sexo)
+  VALUES (p_cedula, p_nombres, p_apellidos, p_fecha_nacimiento, p_sexo);
+
+  IF p_cedula IS NULL OR TRIM(p_cedula) = '' THEN
+    SELECT MAX(cedula) INTO p_cedula_registrada
+    FROM persona
+    WHERE cedula LIKE 'NN-%';
+  ELSE
+    SET p_cedula_registrada = p_cedula;
+  END IF;
+
+  INSERT INTO paciente (cedula, eps, tipo_sangre)
+  VALUES (p_cedula_registrada, p_eps, p_tipo_sangre);
+
+  IF p_telefono IS NOT NULL THEN
+    INSERT INTO persona_telefono (cedula, telefono)
+    VALUES (p_cedula_registrada, p_telefono);
+  END IF;
+
+  COMMIT;
+END$$
 
 -- ---------------------------------------------------------------------
 -- sp_hospitalizar
@@ -1086,6 +1142,106 @@ BEGIN
   UPDATE zona_reposo
      SET estado = 'ocupada'
    WHERE codigo_zona = p_codigo_cama;
+
+  COMMIT;
+END$$
+
+-- ---------------------------------------------------------------------
+-- sp_trasladar_paciente
+--   Cambia la cama de una hospitalización activa (los triggers validan
+--   RN2 y RN3 en la cama nueva), libera la anterior y ocupa la nueva.
+-- Ejemplo:
+--   CALL sp_trasladar_paciente('HOS-0010', '901A');
+-- ---------------------------------------------------------------------
+CREATE PROCEDURE sp_trasladar_paciente(
+  IN p_id_hospitalizacion VARCHAR(20),
+  IN p_cama_nueva         VARCHAR(20)
+)
+BEGIN
+  DECLARE v_estado      VARCHAR(20);
+  DECLARE v_cama_actual VARCHAR(20);
+
+  DECLARE EXIT HANDLER FOR SQLEXCEPTION
+  BEGIN
+    ROLLBACK;
+    RESIGNAL;
+  END;
+
+  START TRANSACTION;
+
+  SELECT estado, codigo_cama
+    INTO v_estado, v_cama_actual
+  FROM hospitalizacion
+  WHERE id_hospitalizacion = p_id_hospitalizacion
+  FOR UPDATE;
+
+  IF v_estado IS NULL OR v_estado <> 'activa' THEN
+    SIGNAL SQLSTATE '45000'
+      SET MESSAGE_TEXT = 'Solo se puede trasladar una hospitalización activa.';
+  ELSEIF v_cama_actual = p_cama_nueva THEN
+    SIGNAL SQLSTATE '45000'
+      SET MESSAGE_TEXT = 'El paciente ya está en esa cama.';
+  END IF;
+
+  UPDATE hospitalizacion
+     SET codigo_cama = p_cama_nueva
+   WHERE id_hospitalizacion = p_id_hospitalizacion;
+
+  UPDATE zona_reposo SET estado = 'disponible' WHERE codigo_zona = v_cama_actual;
+  UPDATE zona_reposo SET estado = 'ocupada'    WHERE codigo_zona = p_cama_nueva;
+
+  COMMIT;
+END$$
+
+-- ---------------------------------------------------------------------
+-- sp_programar_ciclo
+--   Programa un ciclo de quimioterapia en una silla. Solo un médico
+--   especialista puede ordenarlo; los triggers validan RN1 y RN3.
+-- Ejemplo:
+--   CALL sp_programar_ciclo('52123456', '80111222', '702-S1', 'C50.9',
+--        '2026-12-22', '08:00', '12:00', 'adyuvante', 'Paclitaxel semanal', @ciclo);
+-- ---------------------------------------------------------------------
+CREATE PROCEDURE sp_programar_ciclo(
+  IN  p_cedula_paciente VARCHAR(20),
+  IN  p_cedula_medico   VARCHAR(20),
+  IN  p_codigo_silla    VARCHAR(20),
+  IN  p_codigo_cie10    VARCHAR(20),
+  IN  p_fecha           DATE,
+  IN  p_hora_inicio     TIME,
+  IN  p_hora_fin        TIME,
+  IN  p_tipo_ciclo      VARCHAR(50),
+  IN  p_protocolo       VARCHAR(50),
+  OUT p_id_ciclo        VARCHAR(20)
+)
+BEGIN
+  DECLARE v_numero INT;
+
+  DECLARE EXIT HANDLER FOR SQLEXCEPTION
+  BEGIN
+    ROLLBACK;
+    RESIGNAL;
+  END;
+
+  START TRANSACTION;
+
+  IF NOT EXISTS (SELECT 1 FROM medico
+                 WHERE cedula = p_cedula_medico AND cargo = 'especialista') THEN
+    SIGNAL SQLSTATE '45000'
+      SET MESSAGE_TEXT = 'Solo un médico especialista puede ordenar un ciclo de quimioterapia.';
+  END IF;
+
+  SELECT COALESCE(MAX(CAST(SUBSTRING(id_ciclo, 5) AS UNSIGNED)), 0) + 1
+    INTO v_numero
+  FROM tratamiento;
+
+  SET p_id_ciclo = CONCAT('CIC-', LPAD(v_numero, 3, '0'));
+
+  INSERT INTO tratamiento
+    (id_ciclo, fecha, hora_inicio, hora_fin, tipo_ciclo, protocolo_quimioterapia, estado,
+     cedula_paciente, cedula_medico, codigo_silla, codigo_cie10)
+  VALUES
+    (p_id_ciclo, p_fecha, p_hora_inicio, p_hora_fin, p_tipo_ciclo, p_protocolo, 'programado',
+     p_cedula_paciente, p_cedula_medico, p_codigo_silla, p_codigo_cie10);
 
   COMMIT;
 END$$
@@ -1183,8 +1339,8 @@ DELIMITER ;
 
 -- =====================================================================
 -- 04 SQL Avanzado · Tablas flotantes
--- 1. Tablas flotantes guardadas en la base (CREATE VIEW).
--- 2. Tablas flotantes dentro de una consulta (subconsulta en el FROM).
+-- 1. Tablas flotantes guardadas en la base (CREATE VIEW): 5.
+-- 2. Tablas flotantes dentro de una consulta (subconsulta en el FROM): 5.
 -- =====================================================================
 
 SET NAMES utf8mb4;
@@ -1255,6 +1411,69 @@ LEFT JOIN cama c    ON c.codigo_zona     = z.codigo_zona
 LEFT JOIN hospitalizacion h
        ON h.codigo_cama = z.codigo_zona AND h.estado = 'activa';
 
+-- vista_agenda_quimio: ciclos programados con paciente, silla y médico.
+CREATE OR REPLACE VIEW vista_agenda_quimio AS
+SELECT
+  t.id_ciclo,
+  t.fecha,
+  t.hora_inicio,
+  t.hora_fin,
+  fn_ubicacion(t.codigo_silla)          AS silla,
+  t.cedula_paciente,
+  fn_nombre_completo(t.cedula_paciente) AS paciente,
+  t.protocolo_quimioterapia,
+  t.tipo_ciclo,
+  t.codigo_cie10,
+  fn_nombre_completo(t.cedula_medico)   AS medico
+FROM tratamiento t
+WHERE t.estado = 'programado';
+
+-- vista_alertas_egreso: hospitalizaciones activas con lo que falta para
+-- el egreso (RN5).
+CREATE OR REPLACE VIEW vista_alertas_egreso AS
+SELECT
+  h.id_hospitalizacion,
+  h.num_registro,
+  fn_nombre_completo(h.cedula_paciente) AS paciente,
+  fn_ubicacion(h.codigo_cama)           AS ubicacion,
+  COALESCE(pe.total, 0)                 AS pendientes_sin_cumplir,
+  COALESCE(es.total, 0)                 AS estudios_sin_resultado,
+  COALESCE(ci.total, 0)                 AS cirugias_sin_realizar
+FROM hospitalizacion h
+LEFT JOIN (
+  SELECT id_hospitalizacion, COUNT(*) AS total
+  FROM pendiente WHERE cumplido = 0
+  GROUP BY id_hospitalizacion
+) pe ON pe.id_hospitalizacion = h.id_hospitalizacion
+LEFT JOIN (
+  SELECT id_hospitalizacion, COUNT(*) AS total
+  FROM estudio WHERE estado = 'pendiente'
+  GROUP BY id_hospitalizacion
+) es ON es.id_hospitalizacion = h.id_hospitalizacion
+LEFT JOIN (
+  SELECT id_hospitalizacion, COUNT(*) AS total
+  FROM cirugia WHERE realizada = 0
+  GROUP BY id_hospitalizacion
+) ci ON ci.id_hospitalizacion = h.id_hospitalizacion
+WHERE h.estado = 'activa'
+  AND COALESCE(pe.total, 0) + COALESCE(es.total, 0) + COALESCE(ci.total, 0) > 0;
+
+-- vista_masas_pendientes: masas sin extraer con su cirugía programada, si existe.
+CREATE OR REPLACE VIEW vista_masas_pendientes AS
+SELECT
+  m.id_masa,
+  fn_nombre_completo(m.cedula_paciente) AS paciente,
+  m.localizacion,
+  m.naturaleza,
+  m.tamano_cm3,
+  m.fecha_deteccion,
+  ci.id_cirugia,
+  ci.fecha                              AS fecha_cirugia
+FROM masa m
+LEFT JOIN cirugia_masa cm ON cm.id_masa    = m.id_masa
+LEFT JOIN cirugia ci      ON ci.id_cirugia = cm.id_cirugia AND ci.realizada = 0
+WHERE m.estado_extraccion = 'sin_extraer';
+
 -- #####################################################################
 -- 03_SQL_Basico/01_datos.sql
 -- #####################################################################
@@ -1293,6 +1512,7 @@ INSERT INTO zona_reposo (codigo_zona, estado, trendelenburg, id_habitacion) VALU
   ('802A', 'disponible',    1, '802'),
   ('802B', 'disponible',    1, '802'),
   ('803A', 'mantenimiento', 1, '803'),
+  ('803B', 'disponible',    1, '803'),
   ('901A', 'disponible',    1, '901'),
   ('901B', 'disponible',    1, '901'),
   ('902A', 'disponible',    1, '902'),
@@ -1311,7 +1531,7 @@ INSERT INTO silla (codigo_zona, calefaccion, reclinable, puertos_carga, apoya_br
 INSERT INTO cama (codigo_zona, sistema_oxigeno_acoplado, ruedas, barandas) VALUES
   ('801A', 1, 1, 1), ('801B', 1, 1, 1),
   ('802A', 1, 1, 1), ('802B', 0, 1, 1),
-  ('803A', 1, 1, 0),
+  ('803A', 1, 1, 0), ('803B', 1, 1, 1),
   ('901A', 1, 1, 1), ('901B', 1, 1, 1),
   ('902A', 0, 1, 1),
   ('912A', 1, 1, 1), ('912B', 1, 1, 1);
@@ -1430,19 +1650,22 @@ INSERT INTO hospitalizacion (id_hospitalizacion, num_registro, fecha_ingreso, ti
   ('HOS-0001', 'REG-2026-0001', '2026-10-20', 'cirugia',      'Hemicolectomía derecha',                 'activa', '79456123',   '801A'),
   ('HOS-0002', 'REG-2026-0002', '2026-11-02', 'cirugia',      'Mastectomía radical modificada',         'activa', '52123456',   '901A'),
   ('HOS-0003', 'REG-2026-0003', '2026-11-10', 'complicacion', 'Manejo de retención urinaria',           'activa', '19876543',   '802A'),
-  ('HOS-0004', 'REG-2026-0004', '2026-11-15', 'complicacion', 'Manejo de neutropenia febril',           'activa', '1012345678', '912A');
+  ('HOS-0004', 'REG-2026-0004', '2026-11-15', 'complicacion', 'Manejo de neutropenia febril',           'activa', '1012345678', '912A'),
+  ('HOS-0013', 'REG-2026-0013', '2026-11-25', 'complicacion', 'Manejo de diarrea por quimioterapia',    'activa', '79456123',   '802B');
 
 INSERT INTO hospitalizacion_diagnostico (id_hospitalizacion, codigo_cie10) VALUES
   ('HOS-0001', 'C18.9'),
   ('HOS-0002', 'C50.9'),
   ('HOS-0003', 'C61'),
-  ('HOS-0004', 'C81.9'), ('HOS-0004', 'D70');
+  ('HOS-0004', 'C81.9'), ('HOS-0004', 'D70'),
+  ('HOS-0013', 'C18.9');
 
 INSERT INTO medico_hospitalizacion (cedula_medico, id_hospitalizacion) VALUES
   ('52333444', 'HOS-0001'), ('1019876543', 'HOS-0001'),
   ('52333444', 'HOS-0002'), ('80111222',   'HOS-0002'),
   ('80111222', 'HOS-0003'), ('1020304050', 'HOS-0003'),
-  ('79555666', 'HOS-0004'), ('1032456789', 'HOS-0004');
+  ('79555666', 'HOS-0004'), ('1032456789', 'HOS-0004'),
+  ('80111222', 'HOS-0013'), ('1032456789', 'HOS-0013');
 
 INSERT INTO cirugia (id_cirugia, fecha, descripcion, realizada, id_hospitalizacion) VALUES
   ('CIR-001', '2026-10-22', 'Hemicolectomía derecha laparoscópica',     1, 'HOS-0001'),
@@ -1466,7 +1689,8 @@ UPDATE masa SET estado_extraccion = 'extraida_total'
 
 INSERT INTO complicacion (id_complicacion, tipo, fecha, descripcion, resuelta, id_hospitalizacion) VALUES
   ('COM-001', 'Infecciosa',      '2026-11-15', 'Neutropenia febril tras tercer ciclo de ABVD', 1, 'HOS-0004'),
-  ('COM-002', 'Gastrointestinal','2026-10-24', 'Íleo postoperatorio',                          1, 'HOS-0001');
+  ('COM-002', 'Gastrointestinal','2026-10-24', 'Íleo postoperatorio',                          1, 'HOS-0001'),
+  ('COM-005', 'Gastrointestinal','2026-11-25', 'Diarrea grado 3 asociada a FOLFOX',            1, 'HOS-0013');
 
 INSERT INTO estudio (id_estudio, tipo, fecha_solicitud, descripcion, estado, resultado, cedula_paciente, id_hospitalizacion) VALUES
   -- ambulatorios
@@ -1475,26 +1699,34 @@ INSERT INTO estudio (id_estudio, tipo, fecha_solicitud, descripcion, estado, res
   ('EST-007', 'patologia',  '2026-11-20', 'Biopsia por broncoscopia',                   'con_resultado', 'Adenocarcinoma de pulmón',                            '80234567',   NULL),
   -- de hospitalización
   ('EST-003', 'patologia',  '2026-10-23', 'Patología de pieza quirúrgica de colon',     'con_resultado', 'Adenocarcinoma moderadamente diferenciado, bordes libres', '79456123', 'HOS-0001'),
-  ('EST-004', 'cultivo',    '2026-11-15', 'Hemocultivos x2',                            'con_resultado', 'Negativos a las 72 horas',                            '1012345678', 'HOS-0004');
+  ('EST-004', 'cultivo',    '2026-11-15', 'Hemocultivos x2',                            'con_resultado', 'Negativos a las 72 horas',                            '1012345678', 'HOS-0004'),
+  ('EST-016', 'imagen',     '2026-10-24', 'Rx de abdomen simple',                       'con_resultado', 'Niveles hidroaéreos compatibles con íleo',            '79456123',   'HOS-0001'),
+  ('EST-017', 'laboratorio','2026-11-25', 'Electrolitos y función renal',               'con_resultado', 'Potasio 3.1 mEq/L, creatinina 1.0 mg/dL',             '79456123',   'HOS-0013'),
+  ('EST-018', 'cultivo',    '2026-11-25', 'Coprocultivo',                               'con_resultado', 'Negativo para patógenos entéricos',                   '79456123',   'HOS-0013');
 
 INSERT INTO estudio_masa (id_estudio, id_masa) VALUES
   ('EST-001', 'MAS-001'), ('EST-002', 'MAS-002'), ('EST-003', 'MAS-002'), ('EST-007', 'MAS-004');
 
 INSERT INTO complicacion_estudio (id_complicacion, id_estudio) VALUES
-  ('COM-001', 'EST-004');
+  ('COM-001', 'EST-004'),
+  ('COM-002', 'EST-016'),
+  ('COM-005', 'EST-017'),
+  ('COM-005', 'EST-018');
 
 INSERT INTO pendiente (id_pendiente, descripcion, fecha_registro, cumplido, id_hospitalizacion) VALUES
   ('PEN-001', 'Retirar sonda nasogástrica',      '2026-10-23', 1, 'HOS-0001'),
   ('PEN-002', 'Iniciar vía oral',                '2026-10-25', 1, 'HOS-0001'),
   ('PEN-003', 'Curación de herida quirúrgica',   '2026-11-05', 1, 'HOS-0002'),
   ('PEN-004', 'Valoración por urología',         '2026-11-10', 1, 'HOS-0003'),
-  ('PEN-005', 'Completar 7 días de antibiótico', '2026-11-15', 1, 'HOS-0004');
+  ('PEN-005', 'Completar 7 días de antibiótico', '2026-11-15', 1, 'HOS-0004'),
+  ('PEN-020', 'Reposición de potasio',           '2026-11-25', 1, 'HOS-0013');
 
 -- Egresos (sp_dar_egreso valida RN5).
 CALL sp_dar_egreso('HOS-0001', '2026-10-28', 'casa',          'Estable, tolera vía oral', @egreso);
 CALL sp_dar_egreso('HOS-0002', '2026-11-09', 'casa',          'Estable, herida en buen estado', @egreso);
 CALL sp_dar_egreso('HOS-0003', '2026-11-14', 'ciudad_origen', 'Estable, con sonda vesical', @egreso);
 CALL sp_dar_egreso('HOS-0004', '2026-11-22', 'casa',          'Afebril, recuperación de neutrófilos', @egreso);
+CALL sp_dar_egreso('HOS-0013', '2026-11-29', 'casa',          'Tolera vía oral, sin diarrea', @egreso);
 
 -- ---------------------------------------------------------------------
 -- 6. Hospitalizaciones activas
@@ -1652,13 +1884,15 @@ INSERT INTO seguimiento_sintoma (id_seguimiento, sintoma) VALUES
 --
 --   rol_admin_plataforma      Administración de la plataforma: todos los permisos.
 --   rol_coordinador_medico    Jefe del servicio: hereda rol_medico_especialista,
---                             asigna médicos y gestiona camas y sillas.
---   rol_medico_especialista   Hereda rol_medico_residente, ordena quimioterapia
---                             y da egresos.
+--                             asigna médicos, traslada pacientes y gestiona
+--                             camas y sillas.
+--   rol_medico_especialista   Hereda rol_medico_residente, ordena quimioterapia,
+--                             corrige diagnósticos y da egresos.
 --   rol_medico_residente      Registra la atención clínica.
---   rol_enfermeria            Pendientes, seguimiento post cita y estado de zonas.
---   rol_admisiones            Registro de pacientes y hospitalización, sin
---                             acceso a información clínica.
+--   rol_enfermeria            Pendientes, aplicación de ciclos, seguimiento post
+--                             cita y estado de zonas.
+--   rol_admisiones            Registro de pacientes, hospitalización y traslados,
+--                             sin acceso a información clínica.
 --   rol_auditor               Solo lectura.
 --
 -- El egreso solo se registra mediante sp_dar_egreso (GRANT EXECUTE);
@@ -1736,17 +1970,23 @@ GRANT EXECUTE ON FUNCTION  hospital.fn_bloqueos_egreso               TO 'rol_med
 -- 2.4 Médico especialista (hereda residente)
 GRANT 'rol_medico_residente' TO 'rol_medico_especialista';
 GRANT INSERT, UPDATE         ON hospital.tratamiento    TO 'rol_medico_especialista';
+GRANT DELETE                 ON hospital.hospitalizacion_diagnostico TO 'rol_medico_especialista';
 GRANT EXECUTE ON PROCEDURE hospital.sp_dar_egreso       TO 'rol_medico_especialista';
+GRANT EXECUTE ON PROCEDURE hospital.sp_programar_ciclo  TO 'rol_medico_especialista';
 
 -- 2.5 Coordinador médico (hereda especialista)
 GRANT 'rol_medico_especialista' TO 'rol_coordinador_medico';
 GRANT INSERT, DELETE         ON hospital.medico_hospitalizacion TO 'rol_coordinador_medico';
 GRANT DELETE                 ON hospital.medico_cirugia         TO 'rol_coordinador_medico';
+GRANT DELETE                 ON hospital.pendiente              TO 'rol_coordinador_medico';
 GRANT UPDATE (estado)        ON hospital.zona_reposo            TO 'rol_coordinador_medico';
+GRANT EXECUTE ON PROCEDURE hospital.sp_trasladar_paciente       TO 'rol_coordinador_medico';
 
 -- 2.6 Enfermería
 GRANT SELECT ON hospital.vista_censo                 TO 'rol_enfermeria';
 GRANT SELECT ON hospital.vista_ocupacion             TO 'rol_enfermeria';
+GRANT SELECT ON hospital.vista_agenda_quimio         TO 'rol_enfermeria';
+GRANT SELECT ON hospital.vista_alertas_egreso        TO 'rol_enfermeria';
 GRANT SELECT ON hospital.persona                     TO 'rol_enfermeria';
 GRANT SELECT ON hospital.paciente                    TO 'rol_enfermeria';
 GRANT SELECT ON hospital.hospitalizacion             TO 'rol_enfermeria';
@@ -1762,6 +2002,7 @@ GRANT SELECT, INSERT, UPDATE ON hospital.pendiente             TO 'rol_enfermeri
 GRANT SELECT, INSERT, UPDATE ON hospital.seguimiento_post_cita TO 'rol_enfermeria';
 GRANT SELECT, INSERT, DELETE ON hospital.seguimiento_sintoma   TO 'rol_enfermeria';
 GRANT UPDATE (estado)        ON hospital.zona_reposo           TO 'rol_enfermeria';
+GRANT UPDATE (estado)        ON hospital.tratamiento           TO 'rol_enfermeria';
 
 -- 2.7 Admisiones
 GRANT SELECT, INSERT, UPDATE ON hospital.persona          TO 'rol_admisiones';
@@ -1774,6 +2015,8 @@ GRANT SELECT ON hospital.habitacion                       TO 'rol_admisiones';
 GRANT SELECT ON hospital.diagnostico                      TO 'rol_admisiones';
 GRANT SELECT ON hospital.medico                           TO 'rol_admisiones';
 GRANT EXECUTE ON PROCEDURE hospital.sp_hospitalizar       TO 'rol_admisiones';
+GRANT EXECUTE ON PROCEDURE hospital.sp_registrar_paciente TO 'rol_admisiones';
+GRANT EXECUTE ON PROCEDURE hospital.sp_trasladar_paciente TO 'rol_admisiones';
 
 -- ---------------------------------------------------------------------
 -- 3. Usuarios

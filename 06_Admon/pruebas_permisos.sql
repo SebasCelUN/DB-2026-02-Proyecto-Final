@@ -29,6 +29,11 @@ CALL sp_dar_egreso('HOS-0007', NULL, 'casa', 'Estable', @e);
 INSERT INTO tratamiento (id_ciclo, fecha, hora_inicio, hora_fin, cedula_paciente, cedula_medico, codigo_silla, codigo_cie10)
 VALUES ('CIC-R01', '2026-12-20', '08:00', '10:00', '52123456', '1020304050', '702-S1', 'C50.9');
 
+-- FALLA: programación de ciclo mediante procedimiento.
+-- ERROR 1370 execute command denied ... for routine 'hospital.sp_programar_ciclo'
+CALL sp_programar_ciclo('52123456', '1020304050', '702-S1', 'C50.9',
+                        '2026-12-22', '08:00', '12:00', 'adyuvante', 'Paclitaxel semanal', @c);
+
 -- FALLA: INSERT directo en egreso.
 -- ERROR 1142 INSERT command denied ... for table 'egreso'
 INSERT INTO egreso (id_egreso, fecha_egreso, destino, id_hospitalizacion)

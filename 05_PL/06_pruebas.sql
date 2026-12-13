@@ -130,3 +130,21 @@ DELETE FROM medico_hospitalizacion      WHERE id_hospitalizacion = @hosp;
 DELETE FROM hospitalizacion_diagnostico WHERE id_hospitalizacion = @hosp;
 DELETE FROM hospitalizacion             WHERE id_hospitalizacion = @hosp;
 UPDATE zona_reposo SET estado = 'disponible' WHERE codigo_zona = '901A';
+
+-- 4.5 sp_programar_ciclo ordenado por un residente.
+-- Esperado: ERROR 1644 Solo un médico especialista puede ordenar un ciclo de quimioterapia.
+CALL sp_programar_ciclo('52123456', '1020304050', '702-S1', 'C50.9',
+                        '2026-12-22', '08:00', '12:00', 'adyuvante', 'Paclitaxel semanal', @ciclo);
+
+-- 4.6 sp_programar_ciclo con horario cruzado (CIC-006: 701-S2, 15/12, 07:00-11:30).
+-- Esperado: ERROR 1644 RN1: la silla ya tiene un ciclo que se cruza con ese horario.
+CALL sp_programar_ciclo('52123456', '80111222', '701-S2', 'C50.9',
+                        '2026-12-15', '10:00', '12:00', 'adyuvante', 'Paclitaxel semanal', @ciclo);
+
+-- 4.7 sp_trasladar_paciente a una cama ocupada (912A).
+-- Esperado: ERROR 1644 RN2: la cama ya tiene una hospitalización activa.
+CALL sp_trasladar_paciente('HOS-0010', '912A');
+
+-- 4.8 sp_registrar_paciente con una cédula ya registrada.
+-- Esperado: ERROR 1062 Duplicate entry '52123456' for key 'persona.PRIMARY'.
+CALL sp_registrar_paciente('52123456', 'Laura', 'Rincón', '1974-03-12', 'F', 'Sanitas', 'O+', NULL, @cedula);

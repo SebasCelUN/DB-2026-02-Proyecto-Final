@@ -32,6 +32,7 @@ INSERT INTO zona_reposo (codigo_zona, estado, trendelenburg, id_habitacion) VALU
   ('802A', 'disponible',    1, '802'),
   ('802B', 'disponible',    1, '802'),
   ('803A', 'mantenimiento', 1, '803'),
+  ('803B', 'disponible',    1, '803'),
   ('901A', 'disponible',    1, '901'),
   ('901B', 'disponible',    1, '901'),
   ('902A', 'disponible',    1, '902'),
@@ -50,7 +51,7 @@ INSERT INTO silla (codigo_zona, calefaccion, reclinable, puertos_carga, apoya_br
 INSERT INTO cama (codigo_zona, sistema_oxigeno_acoplado, ruedas, barandas) VALUES
   ('801A', 1, 1, 1), ('801B', 1, 1, 1),
   ('802A', 1, 1, 1), ('802B', 0, 1, 1),
-  ('803A', 1, 1, 0),
+  ('803A', 1, 1, 0), ('803B', 1, 1, 1),
   ('901A', 1, 1, 1), ('901B', 1, 1, 1),
   ('902A', 0, 1, 1),
   ('912A', 1, 1, 1), ('912B', 1, 1, 1);
@@ -169,19 +170,22 @@ INSERT INTO hospitalizacion (id_hospitalizacion, num_registro, fecha_ingreso, ti
   ('HOS-0001', 'REG-2026-0001', '2026-10-20', 'cirugia',      'Hemicolectomía derecha',                 'activa', '79456123',   '801A'),
   ('HOS-0002', 'REG-2026-0002', '2026-11-02', 'cirugia',      'Mastectomía radical modificada',         'activa', '52123456',   '901A'),
   ('HOS-0003', 'REG-2026-0003', '2026-11-10', 'complicacion', 'Manejo de retención urinaria',           'activa', '19876543',   '802A'),
-  ('HOS-0004', 'REG-2026-0004', '2026-11-15', 'complicacion', 'Manejo de neutropenia febril',           'activa', '1012345678', '912A');
+  ('HOS-0004', 'REG-2026-0004', '2026-11-15', 'complicacion', 'Manejo de neutropenia febril',           'activa', '1012345678', '912A'),
+  ('HOS-0013', 'REG-2026-0013', '2026-11-25', 'complicacion', 'Manejo de diarrea por quimioterapia',    'activa', '79456123',   '802B');
 
 INSERT INTO hospitalizacion_diagnostico (id_hospitalizacion, codigo_cie10) VALUES
   ('HOS-0001', 'C18.9'),
   ('HOS-0002', 'C50.9'),
   ('HOS-0003', 'C61'),
-  ('HOS-0004', 'C81.9'), ('HOS-0004', 'D70');
+  ('HOS-0004', 'C81.9'), ('HOS-0004', 'D70'),
+  ('HOS-0013', 'C18.9');
 
 INSERT INTO medico_hospitalizacion (cedula_medico, id_hospitalizacion) VALUES
   ('52333444', 'HOS-0001'), ('1019876543', 'HOS-0001'),
   ('52333444', 'HOS-0002'), ('80111222',   'HOS-0002'),
   ('80111222', 'HOS-0003'), ('1020304050', 'HOS-0003'),
-  ('79555666', 'HOS-0004'), ('1032456789', 'HOS-0004');
+  ('79555666', 'HOS-0004'), ('1032456789', 'HOS-0004'),
+  ('80111222', 'HOS-0013'), ('1032456789', 'HOS-0013');
 
 INSERT INTO cirugia (id_cirugia, fecha, descripcion, realizada, id_hospitalizacion) VALUES
   ('CIR-001', '2026-10-22', 'Hemicolectomía derecha laparoscópica',     1, 'HOS-0001'),
@@ -205,7 +209,8 @@ UPDATE masa SET estado_extraccion = 'extraida_total'
 
 INSERT INTO complicacion (id_complicacion, tipo, fecha, descripcion, resuelta, id_hospitalizacion) VALUES
   ('COM-001', 'Infecciosa',      '2026-11-15', 'Neutropenia febril tras tercer ciclo de ABVD', 1, 'HOS-0004'),
-  ('COM-002', 'Gastrointestinal','2026-10-24', 'Íleo postoperatorio',                          1, 'HOS-0001');
+  ('COM-002', 'Gastrointestinal','2026-10-24', 'Íleo postoperatorio',                          1, 'HOS-0001'),
+  ('COM-005', 'Gastrointestinal','2026-11-25', 'Diarrea grado 3 asociada a FOLFOX',            1, 'HOS-0013');
 
 INSERT INTO estudio (id_estudio, tipo, fecha_solicitud, descripcion, estado, resultado, cedula_paciente, id_hospitalizacion) VALUES
   -- ambulatorios
@@ -214,26 +219,34 @@ INSERT INTO estudio (id_estudio, tipo, fecha_solicitud, descripcion, estado, res
   ('EST-007', 'patologia',  '2026-11-20', 'Biopsia por broncoscopia',                   'con_resultado', 'Adenocarcinoma de pulmón',                            '80234567',   NULL),
   -- de hospitalización
   ('EST-003', 'patologia',  '2026-10-23', 'Patología de pieza quirúrgica de colon',     'con_resultado', 'Adenocarcinoma moderadamente diferenciado, bordes libres', '79456123', 'HOS-0001'),
-  ('EST-004', 'cultivo',    '2026-11-15', 'Hemocultivos x2',                            'con_resultado', 'Negativos a las 72 horas',                            '1012345678', 'HOS-0004');
+  ('EST-004', 'cultivo',    '2026-11-15', 'Hemocultivos x2',                            'con_resultado', 'Negativos a las 72 horas',                            '1012345678', 'HOS-0004'),
+  ('EST-016', 'imagen',     '2026-10-24', 'Rx de abdomen simple',                       'con_resultado', 'Niveles hidroaéreos compatibles con íleo',            '79456123',   'HOS-0001'),
+  ('EST-017', 'laboratorio','2026-11-25', 'Electrolitos y función renal',               'con_resultado', 'Potasio 3.1 mEq/L, creatinina 1.0 mg/dL',             '79456123',   'HOS-0013'),
+  ('EST-018', 'cultivo',    '2026-11-25', 'Coprocultivo',                               'con_resultado', 'Negativo para patógenos entéricos',                   '79456123',   'HOS-0013');
 
 INSERT INTO estudio_masa (id_estudio, id_masa) VALUES
   ('EST-001', 'MAS-001'), ('EST-002', 'MAS-002'), ('EST-003', 'MAS-002'), ('EST-007', 'MAS-004');
 
 INSERT INTO complicacion_estudio (id_complicacion, id_estudio) VALUES
-  ('COM-001', 'EST-004');
+  ('COM-001', 'EST-004'),
+  ('COM-002', 'EST-016'),
+  ('COM-005', 'EST-017'),
+  ('COM-005', 'EST-018');
 
 INSERT INTO pendiente (id_pendiente, descripcion, fecha_registro, cumplido, id_hospitalizacion) VALUES
   ('PEN-001', 'Retirar sonda nasogástrica',      '2026-10-23', 1, 'HOS-0001'),
   ('PEN-002', 'Iniciar vía oral',                '2026-10-25', 1, 'HOS-0001'),
   ('PEN-003', 'Curación de herida quirúrgica',   '2026-11-05', 1, 'HOS-0002'),
   ('PEN-004', 'Valoración por urología',         '2026-11-10', 1, 'HOS-0003'),
-  ('PEN-005', 'Completar 7 días de antibiótico', '2026-11-15', 1, 'HOS-0004');
+  ('PEN-005', 'Completar 7 días de antibiótico', '2026-11-15', 1, 'HOS-0004'),
+  ('PEN-020', 'Reposición de potasio',           '2026-11-25', 1, 'HOS-0013');
 
 -- Egresos (sp_dar_egreso valida RN5).
 CALL sp_dar_egreso('HOS-0001', '2026-10-28', 'casa',          'Estable, tolera vía oral', @egreso);
 CALL sp_dar_egreso('HOS-0002', '2026-11-09', 'casa',          'Estable, herida en buen estado', @egreso);
 CALL sp_dar_egreso('HOS-0003', '2026-11-14', 'ciudad_origen', 'Estable, con sonda vesical', @egreso);
 CALL sp_dar_egreso('HOS-0004', '2026-11-22', 'casa',          'Afebril, recuperación de neutrófilos', @egreso);
+CALL sp_dar_egreso('HOS-0013', '2026-11-29', 'casa',          'Tolera vía oral, sin diarrea', @egreso);
 
 -- ---------------------------------------------------------------------
 -- 6. Hospitalizaciones activas

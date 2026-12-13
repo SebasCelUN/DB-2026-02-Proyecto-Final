@@ -64,6 +64,30 @@ JOIN diagnostico d ON d.codigo_cie10 = t.codigo_cie10
 WHERE t.fecha = '2026-12-01'
 ORDER BY t.codigo_silla, t.hora_inicio;
 
+-- J5. Historial de estudios por paciente, con la hospitalización si aplica.
+SELECT fn_nombre_completo(e.cedula_paciente) AS paciente,
+       e.fecha_solicitud,
+       e.tipo,
+       e.descripcion,
+       e.estado,
+       COALESCE(h.num_registro, 'Ambulatorio') AS hospitalizacion
+FROM estudio e
+JOIN paciente pa             ON pa.cedula             = e.cedula_paciente
+LEFT JOIN hospitalizacion h  ON h.id_hospitalizacion  = e.id_hospitalizacion
+ORDER BY paciente, e.fecha_solicitud;
+
+-- J6. Masas con los estudios que las evaluaron.
+SELECT m.id_masa,
+       fn_nombre_completo(m.cedula_paciente) AS paciente,
+       m.localizacion,
+       m.naturaleza,
+       e.descripcion AS estudio,
+       e.resultado
+FROM masa m
+JOIN estudio_masa em ON em.id_masa    = m.id_masa
+JOIN estudio e       ON e.id_estudio  = em.id_estudio
+ORDER BY m.id_masa, e.fecha_solicitud;
+
 -- =====================================================================
 -- GROUP BY
 -- =====================================================================

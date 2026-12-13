@@ -3,13 +3,15 @@
 --
 --   rol_admin_plataforma      Administración de la plataforma: todos los permisos.
 --   rol_coordinador_medico    Jefe del servicio: hereda rol_medico_especialista,
---                             asigna médicos y gestiona camas y sillas.
---   rol_medico_especialista   Hereda rol_medico_residente, ordena quimioterapia
---                             y da egresos.
+--                             asigna médicos, traslada pacientes y gestiona
+--                             camas y sillas.
+--   rol_medico_especialista   Hereda rol_medico_residente, ordena quimioterapia,
+--                             corrige diagnósticos y da egresos.
 --   rol_medico_residente      Registra la atención clínica.
---   rol_enfermeria            Pendientes, seguimiento post cita y estado de zonas.
---   rol_admisiones            Registro de pacientes y hospitalización, sin
---                             acceso a información clínica.
+--   rol_enfermeria            Pendientes, aplicación de ciclos, seguimiento post
+--                             cita y estado de zonas.
+--   rol_admisiones            Registro de pacientes, hospitalización y traslados,
+--                             sin acceso a información clínica.
 --   rol_auditor               Solo lectura.
 --
 -- El egreso solo se registra mediante sp_dar_egreso (GRANT EXECUTE);
@@ -87,17 +89,23 @@ GRANT EXECUTE ON FUNCTION  hospital.fn_bloqueos_egreso               TO 'rol_med
 -- 2.4 Médico especialista (hereda residente)
 GRANT 'rol_medico_residente' TO 'rol_medico_especialista';
 GRANT INSERT, UPDATE         ON hospital.tratamiento    TO 'rol_medico_especialista';
+GRANT DELETE                 ON hospital.hospitalizacion_diagnostico TO 'rol_medico_especialista';
 GRANT EXECUTE ON PROCEDURE hospital.sp_dar_egreso       TO 'rol_medico_especialista';
+GRANT EXECUTE ON PROCEDURE hospital.sp_programar_ciclo  TO 'rol_medico_especialista';
 
 -- 2.5 Coordinador médico (hereda especialista)
 GRANT 'rol_medico_especialista' TO 'rol_coordinador_medico';
 GRANT INSERT, DELETE         ON hospital.medico_hospitalizacion TO 'rol_coordinador_medico';
 GRANT DELETE                 ON hospital.medico_cirugia         TO 'rol_coordinador_medico';
+GRANT DELETE                 ON hospital.pendiente              TO 'rol_coordinador_medico';
 GRANT UPDATE (estado)        ON hospital.zona_reposo            TO 'rol_coordinador_medico';
+GRANT EXECUTE ON PROCEDURE hospital.sp_trasladar_paciente       TO 'rol_coordinador_medico';
 
 -- 2.6 Enfermería
 GRANT SELECT ON hospital.vista_censo                 TO 'rol_enfermeria';
 GRANT SELECT ON hospital.vista_ocupacion             TO 'rol_enfermeria';
+GRANT SELECT ON hospital.vista_agenda_quimio         TO 'rol_enfermeria';
+GRANT SELECT ON hospital.vista_alertas_egreso        TO 'rol_enfermeria';
 GRANT SELECT ON hospital.persona                     TO 'rol_enfermeria';
 GRANT SELECT ON hospital.paciente                    TO 'rol_enfermeria';
 GRANT SELECT ON hospital.hospitalizacion             TO 'rol_enfermeria';
@@ -113,6 +121,7 @@ GRANT SELECT, INSERT, UPDATE ON hospital.pendiente             TO 'rol_enfermeri
 GRANT SELECT, INSERT, UPDATE ON hospital.seguimiento_post_cita TO 'rol_enfermeria';
 GRANT SELECT, INSERT, DELETE ON hospital.seguimiento_sintoma   TO 'rol_enfermeria';
 GRANT UPDATE (estado)        ON hospital.zona_reposo           TO 'rol_enfermeria';
+GRANT UPDATE (estado)        ON hospital.tratamiento           TO 'rol_enfermeria';
 
 -- 2.7 Admisiones
 GRANT SELECT, INSERT, UPDATE ON hospital.persona          TO 'rol_admisiones';
@@ -125,6 +134,8 @@ GRANT SELECT ON hospital.habitacion                       TO 'rol_admisiones';
 GRANT SELECT ON hospital.diagnostico                      TO 'rol_admisiones';
 GRANT SELECT ON hospital.medico                           TO 'rol_admisiones';
 GRANT EXECUTE ON PROCEDURE hospital.sp_hospitalizar       TO 'rol_admisiones';
+GRANT EXECUTE ON PROCEDURE hospital.sp_registrar_paciente TO 'rol_admisiones';
+GRANT EXECUTE ON PROCEDURE hospital.sp_trasladar_paciente TO 'rol_admisiones';
 
 -- ---------------------------------------------------------------------
 -- 3. Usuarios
