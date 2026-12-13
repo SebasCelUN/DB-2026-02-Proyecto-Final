@@ -1,0 +1,14 @@
+{
+  "name": "clinica-oncologica-app",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Plataforma web de la Clínica Oncológica Nacional (React + Node + MySQL 8)",
+  "scripts": {
+    "instalar": "npm --prefix server install && npm --prefix client install",
+    "build": "npm --prefix client run build",
+    "start": "npm --prefix server start",
+    "demo": "npm run instalar && npm run build && npm start",
+    "dev:server": "npm --prefix server run dev",
+    "dev:client": "npm --prefix client run dev"
+  }
+}
