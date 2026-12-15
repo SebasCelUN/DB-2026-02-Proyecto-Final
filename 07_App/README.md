@@ -97,7 +97,7 @@ $env:DB_MODO="simple"; npm start   # Windows PowerShell
 Cada sentencia que la app ejecuta queda registrada con lo que respondió MySQL, como en la salida de Workbench:
 
 - **Aviso verde** después de cada acción, por ejemplo *"Pendiente agregado. MySQL: 1 fila(s) afectada(s) · 0,002 s"*.
-- **Consola MySQL** en la parte de abajo de todas las pantallas: número, hora, sentencia exacta, resultado (*filas afectadas*, *filas devueltas* o el error con su código) y tiempo. La casilla *Solo cambios y errores* oculta los SELECT.
+- **Consola MySQL**: está oculta por defecto. Se abre con el botón **MySQL** de la esquina inferior izquierda y se cierra con la ×; la app recuerda la elección. Muestra número, hora, sentencia exacta, resultado (*filas afectadas*, *filas devueltas* o el error con su código) y tiempo. La casilla *Solo cambios y errores* oculta los SELECT.
 
 Las sentencias `CALL` muestran "OK" y las filas que MySQL informa, que en un procedimiento son solo las de su última sentencia.
 

@@ -203,3 +203,9 @@ body:has(.consola) main { padding-bottom: 72px; }
 .consola tr.error { background: #3A1A1A; }
 body:has(.consola.abierta) .aviso-ok { bottom: 330px; }
 body:has(.consola.abierta) main { padding-bottom: 330px; }
+.consola-ocultar { background: none; border: 0; color: #9FB3C8; cursor: pointer; padding: 4px; display: flex; }
+.consola-ocultar:hover { color: #fff; }
+.consola-mostrar { position: fixed; left: 20px; bottom: 20px; z-index: 50; display: flex; align-items: center; gap: 6px; background: #0B2540; color: #DCE6F2; border: 0; padding: 8px 12px; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,.2); opacity: .85; }
+.consola-mostrar:hover { opacity: 1; }
+.consola-mostrar span { background: #1B8BD0; color: #fff; font-weight: 600; padding: 0 6px; font-size: 12px; }
+body:not(:has(.consola)) .aviso-ok { bottom: 24px; }

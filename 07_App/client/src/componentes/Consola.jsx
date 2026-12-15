@@ -3,7 +3,11 @@ import { leerEntradas, limpiar, segundos, suscribir } from '../bitacora.js';
 
 // Consola tipo MySQL Workbench: cada sentencia que la app ejecutó en la base,
 // con las filas afectadas o devueltas, los errores y el tiempo.
+const CLAVE = 'clinica.consola';
+
 export default function Consola() {
+  // Oculta por defecto; la elección se recuerda en este navegador.
+  const [visible, setVisible] = useState(() => localStorage.getItem(CLAVE) === 'visible');
   const [entradas, setEntradas] = useState(leerEntradas);
   const [abierta, setAbierta] = useState(false);
   const [soloCambios, setSoloCambios] = useState(false);
@@ -13,6 +17,18 @@ export default function Consola() {
   useEffect(() => { if (abierta) fin.current?.scrollIntoView({ block: 'end' }); }, [entradas, abierta]);
 
   // En la barra cerrada se muestra la última sentencia que cambió algo (o falló).
+  const mostrar = (v) => { setVisible(v); localStorage.setItem(CLAVE, v ? 'visible' : 'oculta'); };
+
+  if (!visible) {
+    return (
+      <button type="button" className="consola-mostrar" onClick={() => mostrar(true)} title="Mostrar la consola MySQL">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true"><path d="M4 17l6-5-6-5M12 19h8" /></svg>
+        MySQL
+        {entradas.length > 0 && <span>{entradas.length}</span>}
+      </button>
+    );
+  }
+
   const ultima = [...entradas].reverse().find((e) => e.tipo !== 'consulta') || entradas[entradas.length - 1];
   const visibles = soloCambios ? entradas.filter((e) => e.tipo !== 'consulta') : entradas;
   return (
@@ -33,6 +49,9 @@ export default function Consola() {
             <button type="button" className="consola-limpiar" onClick={limpiar}>Limpiar</button>
           </div>
         )}
+        <button type="button" className="consola-ocultar" onClick={() => mostrar(false)} aria-label="Ocultar la consola" title="Ocultar la consola">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+        </button>
       </div>
       {abierta && (
         <div className="consola-cuerpo">
