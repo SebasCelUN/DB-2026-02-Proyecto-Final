@@ -14,6 +14,12 @@ if (fs.existsSync(archivoEnv)) {
   }
 }
 
+function leerCa() {
+  if (process.env.DB_SSL_CA) return process.env.DB_SSL_CA.replace(/\\n/g, '\n');
+  if (process.env.DB_SSL_CA_FILE) return fs.readFileSync(process.env.DB_SSL_CA_FILE, 'utf8');
+  return undefined;
+}
+
 export const config = {
   puerto: Number(process.env.PORT || 3000),
   mysql: {
@@ -23,6 +29,11 @@ export const config = {
     socket: process.env.MYSQL_SOCKET || undefined,
     // Modo de conexión: 'simple' o 'avanzada' (ver db.js).
     modo: (process.env.DB_MODO || 'avanzada').toLowerCase(),
+    // Certificado de la autoridad (CA) para conectarse con TLS a un MySQL en
+    // la nube (por ejemplo Aiven). Se puede dar el texto del certificado en
+    // DB_SSL_CA o la ruta del archivo en DB_SSL_CA_FILE. Sin ninguno de los
+    // dos, la conexión va sin TLS, como en la demostración local.
+    sslCa: leerCa(),
     // Cadena de conexión del modo avanzado. El usuario y la clave se agregan
     // al ingresar, según el rol.
     uri: process.env.DB_URI || `mysql://${process.env.MYSQL_HOST || 'localhost'}:${process.env.MYSQL_PORT || 3306}/${process.env.MYSQL_DATABASE || 'hospital'}?connectionLimit=4&connectTimeout=10000`

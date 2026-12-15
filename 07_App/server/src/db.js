@@ -23,7 +23,7 @@ function esLocal(host) {
 
 // Opciones comunes a los dos modos.
 function opcionesCliente(host) {
-  return {
+  const opciones = {
     charset: 'UTF8MB4_0900_AI_CI', // misma intercalación que el esquema hospital
     dateStrings: true,
     // MySQL 8 usa caching_sha2_password. Sin TLS, el cliente necesita pedir la
@@ -31,6 +31,9 @@ function opcionesCliente(host) {
     // mismo equipo (la demostración corre en localhost).
     allowPublicKeyRetrieval: esLocal(host)
   };
+  // MySQL en la nube: conexión cifrada, verificando el certificado del servidor.
+  if (config.mysql.sslCa) opciones.ssl = { ca: config.mysql.sslCa, rejectUnauthorized: true };
+  return opciones;
 }
 
 // ---------------------------------------------------------------------

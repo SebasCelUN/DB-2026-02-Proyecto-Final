@@ -1,0 +1,21 @@
+# Despliegue en Render (Blueprint). Un solo Web Service: el servidor Node
+# atiende la API y también entrega la app de React compilada.
+services:
+  - type: web
+    name: clinica-oncologica
+    runtime: node
+    plan: free
+    region: ohio
+    rootDir: 07_App
+    buildCommand: npm run instalar && npm run build
+    startCommand: npm start
+    healthCheckPath: /
+    envVars:
+      - key: DB_MODO
+        value: avanzada
+      # Host y puerto del MySQL en Aiven, sin usuario ni clave.
+      - key: DB_URI
+        sync: false
+      # Texto del certificado CA de Aiven (CA certificate > Show).
+      - key: DB_SSL_CA
+        sync: false
