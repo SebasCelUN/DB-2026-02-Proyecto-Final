@@ -10,6 +10,7 @@ import Alertas from './paginas/Alertas.jsx';
 import Paciente from './paginas/Paciente.jsx';
 import Agenda from './paginas/Agenda.jsx';
 import Pacientes from './paginas/Pacientes.jsx';
+import Consola from './componentes/Consola.jsx';
 
 export default function App() {
   return (
@@ -42,6 +43,7 @@ function Protegida() {
           <Route path="*" element={<Navigate to={inicioDe(u)} replace />} />
         </Routes>
       </main>
+      <Consola />
     </>
   );
 }

@@ -1,4 +1,5 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import { resumenUltimaAccion } from '../bitacora.js';
 
 export const Flecha = () => (
   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#0D4E8F" strokeWidth="2.5" aria-hidden="true">
@@ -101,14 +102,19 @@ export function Modal({ titulo, onCerrar, children, pie }) {
 }
 
 export function AvisoOk({ texto, onFin }) {
+  // Lo que respondió MySQL en la última acción, por ejemplo "1 fila(s) afectada(s) · 0,012 s".
+  const [mysql] = useState(resumenUltimaAccion);
   useEffect(() => {
-    const t = setTimeout(onFin, 3500);
+    const t = setTimeout(onFin, 5000);
     return () => clearTimeout(t);
   }, [onFin]);
   return (
     <div className="aviso-ok" role="status">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" strokeWidth="2.5" aria-hidden="true"><path d="M5 12l5 5 9-10" /></svg>
-      {texto}
+      <div>
+        {texto}
+        {mysql && <small className="aviso-mysql">MySQL: {mysql}</small>}
+      </div>
     </div>
   );
 }

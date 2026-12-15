@@ -104,7 +104,7 @@ main.contenedor { padding-top: 32px; padding-bottom: 48px; display: flex; flex-d
 .alerta strong { color: var(--rojo-texto); }
 .alerta div { display: flex; flex-direction: column; gap: 2px; color: #5C1A12; }
 .sin-acceso { display: flex; align-items: center; gap: 12px; padding: 18px 20px; background: #fff; border: 1px dashed var(--borde-campo); color: var(--texto-suave); }
-.aviso-ok { position: fixed; right: 24px; bottom: 24px; display: flex; align-items: center; gap: 10px; padding: 14px 18px; background: var(--verde); color: #fff; font-weight: 600; box-shadow: 0 8px 24px rgba(0,0,0,.2); z-index: 60; }
+.aviso-ok { position: fixed; right: 24px; bottom: 64px; display: flex; align-items: center; gap: 10px; padding: 14px 18px; background: var(--verde); color: #fff; font-weight: 600; box-shadow: 0 8px 24px rgba(0,0,0,.2); z-index: 60; }
 
 /* Resumen */
 .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; }
@@ -177,3 +177,29 @@ button.cama:hover { background: #E6F0FA; }
 
 .acciones-cama { display: flex; gap: 10px; flex-wrap: wrap; }
 .cama.cama-mant { background: #EEF1F4; color: #6B7785; border-style: dashed; }
+
+.aviso-mysql { display: block; font-weight: 400; font-size: 14px; opacity: .92; margin-top: 2px; }
+
+/* Consola MySQL */
+body:has(.consola) main { padding-bottom: 72px; }
+.consola { position: fixed; left: 0; right: 0; bottom: 0; z-index: 50; background: #0B2540; color: #DCE6F2; font-size: 14px; box-shadow: 0 -4px 16px rgba(0,0,0,.18); }
+.consola-barra { display: flex; align-items: center; gap: 16px; padding: 0 24px; height: 42px; }
+.consola-titulo { display: flex; align-items: center; gap: 8px; background: none; border: 0; color: #fff; font: inherit; font-weight: 700; cursor: pointer; padding: 0; }
+.consola-cuenta { font-weight: 400; color: #9FB3C8; }
+.consola-ultima { flex: 1; text-align: right; font-family: ui-monospace, Consolas, monospace; font-size: 13px; color: #9FD8A8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.consola-ultima.error { color: #FF9C8F; }
+.consola-botones { margin-left: auto; display: flex; align-items: center; gap: 16px; font-size: 13px; }
+.consola-botones input { accent-color: #1B8BD0; vertical-align: -2px; }
+.consola-limpiar { background: none; border: 1px solid #5B7593; color: #DCE6F2; font: inherit; font-size: 13px; padding: 4px 12px; cursor: pointer; }
+.consola-cuerpo { max-height: 260px; overflow: auto; border-top: 1px solid #234264; }
+.consola table { width: 100%; border-collapse: collapse; font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; }
+.consola th { position: sticky; top: 0; background: #0B2540; text-align: left; color: #9FB3C8; font-weight: 600; padding: 6px 12px; border-bottom: 1px solid #234264; }
+.consola td { padding: 5px 12px; border-bottom: 1px solid #16324F; white-space: nowrap; vertical-align: top; }
+.consola td.consola-sql { white-space: normal; word-break: break-word; max-width: 640px; color: #fff; }
+.consola tr.cambio td:nth-child(4), .consola tr.procedimiento td:nth-child(4) { color: #9FD8A8; }
+.consola tr.error td { color: #FF9C8F; }
+.consola-nota, .consola-vacia { padding: 8px 24px; margin: 0; color: #9FB3C8; font-size: 13px; }
+.consola tr.cambio, .consola tr.procedimiento { background: #10392B; }
+.consola tr.error { background: #3A1A1A; }
+body:has(.consola.abierta) .aviso-ok { bottom: 330px; }
+body:has(.consola.abierta) main { padding-bottom: 330px; }

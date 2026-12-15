@@ -64,19 +64,67 @@ Las contraseñas están en el README principal y en `06_Admon/roles_usuarios_per
 | Abrir el censo | Admisiones | Sin acceso a `vista_censo` (datos clínicos) |
 | Cualquier pantalla | Auditoría | Solo lectura: todas las acciones en gris |
 
-## Configuración opcional
+## Conexión a la base: simple o avanzada
 
-Variables de entorno del servidor (si MySQL no está en los valores por defecto):
+El servidor puede conectarse a MySQL de dos formas. Se elige con **una sola variable**, `DB_MODO`, sin tocar el código:
+
+| `DB_MODO` | Cómo se conecta | Dónde está |
+|---|---|---|
+| `simple` | Cada consulta abre su propia conexión con los datos sueltos (`MYSQL_HOST`, `MYSQL_PORT`, `MYSQL_DATABASE`, usuario y clave del rol), ejecuta la sentencia y la cierra (`mysql.createConnection`). | `server/src/db.js`, función `conexionSimple` |
+| `avanzada` (por defecto) | Un **pool** de conexiones que quedan abiertas y se reutilizan, armado con una cadena de conexión (`DB_URI`) que también lleva las opciones del cliente. Permite transacciones sobre una misma conexión (`mysql.createPool`). | `server/src/db.js`, función `conexionAvanzada` |
+
+En los dos modos el usuario y la clave son los del rol con que se ingresa (por ejemplo `enf_martinez`), así que los permisos los aplica MySQL. Al arrancar, el servidor imprime el modo que está usando.
+
+Para cambiarlo, copie `.env.ejemplo` como `.env` (en la carpeta `07_App`), cambie `DB_MODO` y reinicie con `npm start`. También se puede hacer sin archivo:
+
+```bash
+DB_MODO=simple npm start           # macOS / Linux
+$env:DB_MODO="simple"; npm start   # Windows PowerShell
+```
 
 | Variable | Por defecto |
 |---|---|
-| `PORT` | `3000` |
+| `DB_MODO` | `avanzada` |
+| `DB_URI` | `mysql://localhost:3306/hospital?connectionLimit=4&connectTimeout=10000` |
 | `MYSQL_HOST` | `localhost` |
 | `MYSQL_PORT` | `3306` |
 | `MYSQL_DATABASE` | `hospital` |
 | `MYSQL_SOCKET` | (vacío) |
+| `PORT` | `3000` |
 
-Ejemplo en PowerShell: `$env:MYSQL_PORT=3307; npm start`
+## Mensajes de MySQL en la app
+
+Cada sentencia que la app ejecuta queda registrada con lo que respondió MySQL, como en la salida de Workbench:
+
+- **Aviso verde** después de cada acción, por ejemplo *"Pendiente agregado. MySQL: 1 fila(s) afectada(s) · 0,002 s"*.
+- **Consola MySQL** en la parte de abajo de todas las pantallas: número, hora, sentencia exacta, resultado (*filas afectadas*, *filas devueltas* o el error con su código) y tiempo. La casilla *Solo cambios y errores* oculta los SELECT.
+
+Las sentencias `CALL` muestran "OK" y las filas que MySQL informa, que en un procedimiento son solo las de su última sentencia.
+
+## Prueba en vivo: la app escribe en la base
+
+Con la app y MySQL Workbench (o la terminal `mysql -u root -p hospital`) abiertos lado a lado:
+
+1. En Workbench: `SELECT * FROM persona WHERE cedula LIKE 'NN-%';` → 1 fila (NN-0001).
+2. En la app, como **Admisiones** (Pacientes → Registrar paciente → sin identificar → Registrar). El aviso y la consola muestran el `CALL sp_registrar_paciente(...)`.
+3. En Workbench, repetir el SELECT: aparece **NN-0002**, el código que generó el trigger `trg_persona_nn`.
+4. En la app, como **Coordinación**: Camas → 901A → Poner en mantenimiento. La consola muestra `UPDATE zona_reposo ... 1 fila(s) afectada(s)`.
+5. En Workbench: `SELECT * FROM zona_reposo WHERE codigo_zona = '901A';` → `estado = mantenimiento`.
+6. En la app, como **Enfermería**, pasar el mouse por Hospitalizar (gris). En Workbench: `SHOW GRANTS FOR 'enf_martinez'@'localhost';` muestra que su rol no tiene `EXECUTE` sobre `sp_hospitalizar`.
+
+**Opcional: ver en Workbench las sentencias de la app.** Workbench solo muestra lo que se ejecuta desde él. Para ver también lo que manda la app, active el registro general de MySQL con el usuario root:
+
+```sql
+SET GLOBAL log_output = 'TABLE';
+SET GLOBAL general_log = 'ON';
+-- usar la app y luego:
+SELECT event_time, user_host, CONVERT(argument USING utf8mb4) AS sentencia
+FROM mysql.general_log
+WHERE command_type = 'Query' AND user_host NOT LIKE 'root%'
+ORDER BY event_time DESC LIMIT 20;
+-- al terminar:
+SET GLOBAL general_log = 'OFF';
+```
 
 ## Desarrollo
 
@@ -94,18 +142,19 @@ npm run dev:client   # terminal 2: React en http://localhost:5173 (recarga al gu
 │   └── src/
 │       ├── index.js        arranque y entrega de la app compilada
 │       ├── config.js       puerto, MySQL y correo → usuario MySQL
-│       ├── db.js           un pool de conexiones por sesión (usuario del rol)
+│       ├── db.js           conexión simple o avanzada (DB_MODO), con el usuario del rol
+│       ├── bitacora.js     registra cada sentencia: filas afectadas o devueltas y tiempo
 │       ├── permisos.js     lee SHOW GRANTS para saber qué botones habilitar
 │       ├── errores.js      traduce errores de MySQL (1644, 1142, 1370…)
 │       └── rutas.js        API: consultas y acciones (SQL parametrizado con ?)
 └── client/                 React + Vite
     └── src/
         ├── paginas/        Ingreso, Censo, Camas, Resumen, Alertas, Paciente y formularios
-        └── componentes/    logo y controles comunes
+        └── componentes/    logo, consola MySQL y controles comunes
 ```
 
 ## Errores comunes
 
-- **"No se pudo conectar con MySQL"**: el servicio de MySQL está apagado o en otro puerto (ver `MYSQL_PORT`).
+- **"No se pudo conectar con MySQL"**: el servicio de MySQL está apagado o en otro puerto (ver `MYSQL_PORT` y `DB_URI`).
 - **"Correo o contraseña incorrectos"** con una cuenta de la tabla: falta ejecutar `instalar_todo.sql`, que crea los usuarios.
 - **El puerto 3000 está ocupado**: arrancar con otro, por ejemplo `PORT=3001 npm start` (en PowerShell: `$env:PORT=3001; npm start`).

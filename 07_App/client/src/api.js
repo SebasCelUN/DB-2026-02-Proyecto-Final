@@ -1,4 +1,6 @@
 // Cliente de la API. El token de la sesión se guarda en sessionStorage.
+import { anotar } from './bitacora.js';
+
 const CLAVE = 'clinica.sesion';
 
 export function sesionGuardada() {
@@ -27,6 +29,7 @@ export async function api(ruta, { metodo = 'GET', cuerpo } = {}) {
     },
     body: cuerpo ? JSON.stringify(cuerpo) : undefined
   });
+  anotar(r.headers.get('x-mysql'), metodo);
   let datos = null;
   try { datos = await r.json(); } catch { /* sin cuerpo */ }
   if (!r.ok) {
