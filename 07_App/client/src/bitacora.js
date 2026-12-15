@@ -1,12 +1,18 @@
 // Bitácora de MySQL en el navegador: guarda lo que el servidor informa en el
 // encabezado X-MySQL de cada respuesta (sentencia, filas y tiempo).
 const MAX = 300;
+const CLAVE = 'clinica.bitacora';
+// Se guarda en sessionStorage para que la consola no se borre al recargar.
 let entradas = [];
+try { entradas = JSON.parse(sessionStorage.getItem(CLAVE)) || []; } catch { entradas = []; }
 let ultimaAccion = [];
-let contador = 0;
+let contador = entradas.length ? entradas[entradas.length - 1].n : 0;
 const oyentes = new Set();
 
-function avisar() { oyentes.forEach((f) => f(entradas)); }
+function avisar() {
+  try { sessionStorage.setItem(CLAVE, JSON.stringify(entradas)); } catch { /* sin espacio */ }
+  oyentes.forEach((f) => f(entradas));
+}
 
 export function anotar(encabezado, metodo) {
   if (!encabezado) return;

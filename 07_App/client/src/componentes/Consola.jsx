@@ -21,7 +21,7 @@ export default function Consola() {
 
   if (!visible) {
     return (
-      <button type="button" className="consola-mostrar" onClick={() => mostrar(true)} title="Mostrar la consola MySQL">
+      <button type="button" className="consola-mostrar" onClick={() => { mostrar(true); setAbierta(true); }} title="Mostrar la consola MySQL">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true"><path d="M4 17l6-5-6-5M12 19h8" /></svg>
         MySQL
         {entradas.length > 0 && <span>{entradas.length}</span>}
