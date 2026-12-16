@@ -1,4 +1,3 @@
--- =================================================================
 -- 05 PL · Procedimientos almacenados
 -- sp_registrar_paciente: registro de persona, paciente y teléfono.
 -- sp_hospitalizar:       ingreso de un paciente a una cama.
@@ -6,15 +5,15 @@
 -- sp_programar_ciclo:    programación de un ciclo de quimioterapia.
 -- sp_dar_egreso:         cierre de una hospitalización (valida RN5).
 -- Cada procedimiento se ejecuta como una transacción.
--- ================================
 
-SET NAMES utf8mb4;
+SET NAMES utf8mb4;  
+
 USE `hospital`;
-
 DROP PROCEDURE IF EXISTS sp_registrar_paciente;
+
 DROP PROCEDURE IF EXISTS sp_hospitalizar;
-DROP PROCEDURE IF EXISTS sp_trasladar_paciente;
-DROP PROCEDURE IF EXISTS sp_programar_ciclo;
+drop PROCEDURE if exists sp_trasladar_paciente;
+drop PROCEDURE IF EXISTS sp_programar_ciclo;
 DROP PROCEDURE IF EXISTS sp_dar_egreso;
 
 DELIMITER $$
@@ -47,9 +46,9 @@ BEGIN
 
   START TRANSACTION;
 
-
   INSERT INTO persona (cedula, nombres, apellidos, fecha_nacimiento, sexo)
   VALUES (p_cedula, p_nombres, p_apellidos, p_fecha_nacimiento, p_sexo);
+
 
   IF p_cedula IS NULL OR TRIM(p_cedula) = '' THEN
     SELECT MAX(cedula) INTO p_cedula_registrada
@@ -61,7 +60,6 @@ BEGIN
 
   INSERT INTO paciente (cedula, eps, tipo_sangre)
   VALUES (p_cedula_registrada, p_eps, p_tipo_sangre);
-
   IF p_telefono IS NOT NULL THEN
     INSERT INTO persona_telefono (cedula, telefono)
     VALUES (p_cedula_registrada, p_telefono);
@@ -93,6 +91,7 @@ BEGIN
   DECLARE v_numero INT;
   DECLARE v_fecha  DATE DEFAULT COALESCE(p_fecha_ingreso, CURDATE());
 
+
   DECLARE EXIT HANDLER FOR SQLEXCEPTION
   BEGIN
     ROLLBACK;
@@ -101,12 +100,12 @@ BEGIN
 
   START TRANSACTION;
 
-
   SELECT COALESCE(MAX(CAST(SUBSTRING(id_hospitalizacion, 5) AS UNSIGNED)), 0) + 1
     INTO v_numero
   FROM hospitalizacion;
 
   SET p_id_hospitalizacion = CONCAT('HOS-', LPAD(v_numero, 4, '0'));
+
 
   INSERT INTO hospitalizacion
     (id_hospitalizacion, num_registro, fecha_ingreso, tipo_ingreso, plan,
@@ -137,7 +136,6 @@ END$$
 --   RN2 y RN3 en la cama nueva), libera la anterior y ocupa la nueva.
 -- Ejemplo:
 --   CALL sp_trasladar_paciente('HOS-0010', '901A');
--- ---------------------------------------------------------------
 CREATE PROCEDURE sp_trasladar_paciente(
   IN p_id_hospitalizacion VARCHAR(20),
   IN p_cama_nueva         VARCHAR(20)
@@ -145,7 +143,6 @@ CREATE PROCEDURE sp_trasladar_paciente(
 BEGIN
   DECLARE v_estado      VARCHAR(20);
   DECLARE v_cama_actual VARCHAR(20);
-
   DECLARE EXIT HANDLER FOR SQLEXCEPTION
   BEGIN
     ROLLBACK;
@@ -153,7 +150,6 @@ BEGIN
   END;
 
   START TRANSACTION;
-
 
   SELECT estado, codigo_cama
     INTO v_estado, v_cama_actual
@@ -203,7 +199,6 @@ CREATE PROCEDURE sp_programar_ciclo(
 )
 BEGIN
   DECLARE v_numero INT;
-
   DECLARE EXIT HANDLER FOR SQLEXCEPTION
   BEGIN
     ROLLBACK;
@@ -211,7 +206,6 @@ BEGIN
   END;
 
   START TRANSACTION;
-
 
   IF NOT EXISTS (SELECT 1 FROM medico
                  WHERE cedula = p_cedula_medico AND cargo = 'especialista') THEN
@@ -230,6 +224,7 @@ BEGIN
   VALUES
     (p_id_ciclo, p_fecha, p_hora_inicio, p_hora_fin, p_tipo_ciclo, p_protocolo, 'programado',
      p_cedula_paciente, p_cedula_medico, p_codigo_silla, p_codigo_cie10);
+
 
   COMMIT;
 END$$
@@ -258,7 +253,6 @@ BEGIN
   DECLARE v_cirugias    INT;
   DECLARE v_numero      INT;
   DECLARE v_mensaje     VARCHAR(255);
-
   DECLARE EXIT HANDLER FOR SQLEXCEPTION
   BEGIN
     ROLLBACK;
@@ -266,7 +260,6 @@ BEGIN
   END;
 
   START TRANSACTION;
-
 
   -- Estado actual
   SELECT estado, codigo_cama
@@ -288,8 +281,10 @@ BEGIN
    WHERE id_hospitalizacion = p_id_hospitalizacion AND cumplido = 0;
   SELECT COUNT(*) INTO v_estudios FROM estudio
    WHERE id_hospitalizacion = p_id_hospitalizacion AND estado = 'pendiente';
+
   SELECT COUNT(*) INTO v_cirugias FROM cirugia
    WHERE id_hospitalizacion = p_id_hospitalizacion AND realizada = 0;
+
 
   IF v_pendientes + v_estudios + v_cirugias > 0 THEN
     SET v_mensaje = CONCAT('RN5: no se puede dar egreso. Pendientes sin cumplir: ', v_pendientes,
