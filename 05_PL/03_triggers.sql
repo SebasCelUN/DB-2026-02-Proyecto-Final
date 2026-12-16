@@ -1,4 +1,3 @@
--- ======================================
 -- 05 PL · Triggers
 -- Reglas de negocio que dependen de otras filas, fechas o estados.
 -- Cada incumplimiento cancela la operación con SIGNAL SQLSTATE '45000'.
@@ -12,18 +11,17 @@
 -- =======================================================
 
 
-SET NAMES utf8mb4;
+SET NAMES utf8mb4;  
+
 USE `hospital`;
-
-DROP TRIGGER IF EXISTS trg_persona_nn;
+drop TRIGGER if exists trg_persona_nn;
 DROP TRIGGER IF EXISTS trg_tratamiento_bi;
-DROP TRIGGER IF EXISTS trg_tratamiento_bu;
-DROP TRIGGER IF EXISTS trg_hospitalizacion_bi;
+DROP TRIGGER IF EXISTS trg_tratamiento_bu; 
+drop TRIGGER if exists trg_hospitalizacion_bi;
 DROP TRIGGER IF EXISTS trg_hospitalizacion_bu;
-DROP TRIGGER IF EXISTS trg_masa_bi;
-DROP TRIGGER IF EXISTS trg_masa_bu;
+DROP TRIGGER if EXISTS trg_masa_bi;
+DROP TRIGGER if exists trg_masa_bu;
 DROP TRIGGER IF EXISTS trg_egreso_bi;
-
 DELIMITER $$
 
 -- ---------------------------------------------
@@ -51,7 +49,6 @@ END$$
 
 -- ------------------------------------------------------
 -- Tratamiento: RN1 y RN3
--- -------------------------------------------------
 CREATE TRIGGER trg_tratamiento_bi
 BEFORE INSERT ON tratamiento
 FOR EACH ROW
@@ -61,6 +58,7 @@ BEGIN
     SIGNAL SQLSTATE '45000'
       SET MESSAGE_TEXT = 'RN3: la silla está en mantenimiento y no puede recibir pacientes.';
   END IF;
+
 
   -- RN1: dos horarios se cruzan si cada uno inicia antes de que termine el otro
   IF NEW.estado <> 'cancelado' AND EXISTS (
@@ -72,7 +70,9 @@ BEGIN
          AND t.hora_inicio   < NEW.hora_fin) THEN
     SIGNAL SQLSTATE '45000'
       SET MESSAGE_TEXT = 'RN1: la silla ya tiene un ciclo que se cruza con ese horario.';
+
   END IF;
+
 END$$
 
 
@@ -87,6 +87,7 @@ BEGIN
       SET MESSAGE_TEXT = 'RN3: la silla está en mantenimiento y no puede recibir pacientes.';
   END IF;
 
+
   -- RN1
   IF NEW.estado <> 'cancelado' AND EXISTS (
        SELECT 1 FROM tratamiento t
@@ -98,12 +99,13 @@ BEGIN
          AND t.hora_inicio   < NEW.hora_fin) THEN
     SIGNAL SQLSTATE '45000'
       SET MESSAGE_TEXT = 'RN1: la silla ya tiene un ciclo que se cruza con ese horario.';
+
   END IF;
+
 END$$
 
 -- ---------------------------------------------------------------
 -- Hospitalización: RN2 y RN3
--- -------------------------------------------------------------
 CREATE TRIGGER trg_hospitalizacion_bi
 BEFORE INSERT ON hospitalizacion
 FOR EACH ROW
@@ -146,7 +148,6 @@ BEGIN
   END IF;
 END$$
 
--- ----------------------------------------------------------------
 -- Masa: RN4
 -- ---------------------------------------------------
 CREATE TRIGGER trg_masa_bi

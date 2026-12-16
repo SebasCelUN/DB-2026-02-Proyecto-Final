@@ -1,19 +1,18 @@
--- =======================================
 -- 05 PL · Funciones y concatenación
 -- Atributos derivados: fn_edad, fn_dias_estancia, fn_dias_desde_inicio.
 -- Concatenación:       fn_nombre_completo, fn_ubicacion.
 -- Regla RN5:           fn_bloqueos_egreso.
 -- ==================================================================
+SET NAMES utf8mb4;  
 
-SET NAMES utf8mb4;
 USE `hospital`;
-
-DROP FUNCTION IF EXISTS fn_edad;
-DROP FUNCTION IF EXISTS fn_dias_estancia;
-DROP FUNCTION IF EXISTS fn_dias_desde_inicio;
-DROP FUNCTION IF EXISTS fn_nombre_completo;
+drop FUNCTION if exists
+fn_edad;
+drop FUNCTION if exists fn_dias_estancia;
+drop FUNCTION if exists fn_dias_desde_inicio;
+drop FUNCTION if exists fn_nombre_completo;
 DROP FUNCTION IF EXISTS fn_ubicacion;
-DROP FUNCTION IF EXISTS fn_bloqueos_egreso;
+drop FUNCTION if exists fn_bloqueos_egreso;   
 
 DELIMITER $$
 
@@ -38,6 +37,7 @@ NOT DETERMINISTIC
 READS SQL DATA
 BEGIN
   DECLARE v_ingreso DATE;
+
   DECLARE v_egreso  DATE;
 
   SELECT h.fecha_ingreso, e.fecha_egreso
@@ -64,7 +64,6 @@ END$$
 -- ----------------------------------------
 -- fn_nombre_completo: nombres y apellidos (CONCAT).
 -- Ejemplo: fn_nombre_completo('52123456') -> 'Laura Marcela Rincón Pardo'
--- ---------------------------------------------------------
 CREATE FUNCTION fn_nombre_completo(p_cedula VARCHAR(20))
 RETURNS VARCHAR(125)
 DETERMINISTIC
@@ -80,10 +79,8 @@ BEGIN
   RETURN v_nombre;
 END$$
 
--- -------------------------------------------------------------------
 -- fn_ubicacion: piso, habitación y zona de reposo (CONCAT y CONCAT_WS).
 -- Ejemplo: fn_ubicacion('912B') -> 'Piso 9 - Hab. 912 - Cama 912B'
--- ---------------------------------------------------------------------
 CREATE FUNCTION fn_ubicacion(p_codigo_zona VARCHAR(20))
 RETURNS VARCHAR(100)
 DETERMINISTIC
@@ -101,13 +98,13 @@ BEGIN
   LEFT JOIN cama c  ON c.codigo_zona   = z.codigo_zona
   WHERE z.codigo_zona = p_codigo_zona;
 
+
   RETURN v_texto;
+
 END$$
 
--- ----------------------------------------------
 -- fn_bloqueos_egreso: pendientes sin cumplir + estudios sin resultado +
 -- cirugías sin realizar de una hospitalización (0 = puede egresar).
--- ------------------------------
 CREATE FUNCTION fn_bloqueos_egreso(p_id_hospitalizacion VARCHAR(20))
 RETURNS INT
 NOT DETERMINISTIC
@@ -120,5 +117,7 @@ BEGIN
         WHERE id_hospitalizacion = p_id_hospitalizacion AND estado = 'pendiente')
     + (SELECT COUNT(*) FROM cirugia
         WHERE id_hospitalizacion = p_id_hospitalizacion AND realizada = 0);
+
 END$$
 DELIMITER ;
+
