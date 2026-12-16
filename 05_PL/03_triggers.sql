@@ -1,4 +1,4 @@
--- =====================================================================
+-- ======================================
 -- 05 PL · Triggers
 -- Reglas de negocio que dependen de otras filas, fechas o estados.
 -- Cada incumplimiento cancela la operación con SIGNAL SQLSTATE '45000'.
@@ -9,7 +9,8 @@
 --   RN4  Una masa no queda extraída totalmente sin cirugía realizada.
 --   RN5  No hay egreso con pendientes, estudios o cirugías abiertas.
 --   NN   Cédula temporal para pacientes sin identificar.
--- =====================================================================
+-- =======================================================
+
 
 SET NAMES utf8mb4;
 USE `hospital`;
@@ -25,14 +26,15 @@ DROP TRIGGER IF EXISTS trg_egreso_bi;
 
 DELIMITER $$
 
--- ---------------------------------------------------------------------
+-- ---------------------------------------------
 -- NN: cédula NN-0001, NN-0002, ... y nombre 'NN' si no se registran.
--- ---------------------------------------------------------------------
+-- ----------------------------------------------
 CREATE TRIGGER trg_persona_nn
 BEFORE INSERT ON persona
 FOR EACH ROW
 BEGIN
   DECLARE v_siguiente INT;
+
 
   IF NEW.cedula IS NULL OR TRIM(NEW.cedula) = '' THEN
     SELECT COALESCE(MAX(CAST(SUBSTRING(cedula, 4) AS UNSIGNED)), 0) + 1
@@ -47,9 +49,9 @@ BEGIN
   SET NEW.apellidos = COALESCE(NULLIF(TRIM(NEW.apellidos), ''), 'NN');
 END$$
 
--- ---------------------------------------------------------------------
+-- ------------------------------------------------------
 -- Tratamiento: RN1 y RN3
--- ---------------------------------------------------------------------
+-- -------------------------------------------------
 CREATE TRIGGER trg_tratamiento_bi
 BEFORE INSERT ON tratamiento
 FOR EACH ROW
@@ -72,6 +74,7 @@ BEGIN
       SET MESSAGE_TEXT = 'RN1: la silla ya tiene un ciclo que se cruza con ese horario.';
   END IF;
 END$$
+
 
 CREATE TRIGGER trg_tratamiento_bu
 BEFORE UPDATE ON tratamiento
@@ -98,9 +101,9 @@ BEGIN
   END IF;
 END$$
 
--- ---------------------------------------------------------------------
+-- ---------------------------------------------------------------
 -- Hospitalización: RN2 y RN3
--- ---------------------------------------------------------------------
+-- -------------------------------------------------------------
 CREATE TRIGGER trg_hospitalizacion_bi
 BEFORE INSERT ON hospitalizacion
 FOR EACH ROW
@@ -143,9 +146,9 @@ BEGIN
   END IF;
 END$$
 
--- ---------------------------------------------------------------------
+-- ----------------------------------------------------------------
 -- Masa: RN4
--- ---------------------------------------------------------------------
+-- ---------------------------------------------------
 CREATE TRIGGER trg_masa_bi
 BEFORE INSERT ON masa
 FOR EACH ROW
@@ -155,7 +158,6 @@ BEGIN
       SET MESSAGE_TEXT = 'RN4: una masa nueva no puede registrarse como extraída totalmente.';
   END IF;
 END$$
-
 CREATE TRIGGER trg_masa_bu
 BEFORE UPDATE ON masa
 FOR EACH ROW
@@ -171,9 +173,9 @@ BEGIN
   END IF;
 END$$
 
--- ---------------------------------------------------------------------
+-- -----------------------------------------------------------------
 -- Egreso: RN5
--- ---------------------------------------------------------------------
+-- ----------------------------------
 CREATE TRIGGER trg_egreso_bi
 BEFORE INSERT ON egreso
 FOR EACH ROW

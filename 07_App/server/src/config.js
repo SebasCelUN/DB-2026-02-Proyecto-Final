@@ -47,7 +47,7 @@ export const usuarios = {
 };
 
 // Contraseñas de demostración, solo para que el formulario de ingreso
-// aparezca ya diligenciado. Son las mismas del README.
+// aparezca ya diligenciado. Son las de 06_Admon/roles_usuarios_permisos.sql.
 export const clavesDemo = {
   'admin.ti@clinica.demo':     'Admin#Clinica2026',
   'auditoria@clinica.demo':    'Audit#Clinica2026',

@@ -1,14 +1,14 @@
--- =====================================================================
+-- ========================================================
 -- 04 SQL Avanzado · JOIN, GROUP BY y subselects
 -- Las tablas flotantes están en 02_tablas_flotantes.sql.
--- =====================================================================
+-- =======================================================================
 
 SET NAMES utf8mb4;
 USE `hospital`;
 
--- =====================================================================
+-- ========================================================
 -- JOIN
--- =====================================================================
+-- ===============================================
 
 -- J1. Censo de hospitalizados (INNER JOIN de cinco tablas).
 SELECT h.num_registro,
@@ -35,7 +35,6 @@ FROM cama c
 JOIN zona_reposo z          ON z.codigo_zona = c.codigo_zona
 LEFT JOIN hospitalizacion h ON h.codigo_cama = c.codigo_zona AND h.estado = 'activa'
 ORDER BY c.codigo_zona;
-
 -- J3. Cirugías con sus procedimientos y equipo médico (tablas puente N:M).
 SELECT ci.id_cirugia,
        ci.fecha,
@@ -88,9 +87,9 @@ JOIN estudio_masa em ON em.id_masa    = m.id_masa
 JOIN estudio e       ON e.id_estudio  = em.id_estudio
 ORDER BY m.id_masa, e.fecha_solicitud;
 
--- =====================================================================
+-- =================================
 -- GROUP BY
--- =====================================================================
+-- ===================================================
 
 -- G1. Hospitalizaciones por diagnóstico.
 SELECT d.codigo_cie10,
@@ -138,9 +137,9 @@ FROM hospitalizacion h
 JOIN egreso e ON e.id_hospitalizacion = h.id_hospitalizacion
 GROUP BY h.tipo_ingreso;
 
--- =====================================================================
+-- ==================================================================
 -- SUBSELECTS
--- =====================================================================
+-- ====================================
 
 -- S1. Hospitalizaciones que no pueden egresar (RN5), con EXISTS.
 SELECT h.num_registro,
@@ -188,6 +187,4 @@ ORDER BY h.num_registro;
 
 -- S5. Médicos que también son pacientes (IN).
 SELECT fn_nombre_completo(m.cedula) AS persona,
-       m.especialidad
-FROM medico m
-WHERE m.cedula IN (SELECT cedula FROM paciente);
+  m.especialidad FROM medico m WHERE m.cedula IN (SELECT cedula FROM paciente);

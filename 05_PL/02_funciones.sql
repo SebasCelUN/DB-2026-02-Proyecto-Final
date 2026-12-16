@@ -1,9 +1,9 @@
--- =====================================================================
+-- =======================================
 -- 05 PL · Funciones y concatenación
 -- Atributos derivados: fn_edad, fn_dias_estancia, fn_dias_desde_inicio.
 -- Concatenación:       fn_nombre_completo, fn_ubicacion.
 -- Regla RN5:           fn_bloqueos_egreso.
--- =====================================================================
+-- ==================================================================
 
 SET NAMES utf8mb4;
 USE `hospital`;
@@ -17,9 +17,8 @@ DROP FUNCTION IF EXISTS fn_bloqueos_egreso;
 
 DELIMITER $$
 
--- ---------------------------------------------------------------------
+-- -------------------------------------------------------
 -- fn_edad: edad en años cumplidos.
--- ---------------------------------------------------------------------
 CREATE FUNCTION fn_edad(p_fecha_nacimiento DATE)
 RETURNS INT
 NOT DETERMINISTIC
@@ -31,9 +30,8 @@ BEGIN
   RETURN TIMESTAMPDIFF(YEAR, p_fecha_nacimiento, CURDATE());
 END$$
 
--- ---------------------------------------------------------------------
+-- ------------------------------------------
 -- fn_dias_estancia: días de hospitalización hasta el egreso o hasta hoy.
--- ---------------------------------------------------------------------
 CREATE FUNCTION fn_dias_estancia(p_id_hospitalizacion VARCHAR(20))
 RETURNS INT
 NOT DETERMINISTIC
@@ -51,9 +49,10 @@ BEGIN
   RETURN DATEDIFF(COALESCE(v_egreso, CURDATE()), v_ingreso);
 END$$
 
--- ---------------------------------------------------------------------
+
+-- ------------------------------------------------------------
 -- fn_dias_desde_inicio: días transcurridos desde un ciclo.
--- ---------------------------------------------------------------------
+-- ----------------------------------------------
 CREATE FUNCTION fn_dias_desde_inicio(p_fecha DATE)
 RETURNS INT
 NOT DETERMINISTIC
@@ -62,10 +61,10 @@ BEGIN
   RETURN DATEDIFF(CURDATE(), p_fecha);
 END$$
 
--- ---------------------------------------------------------------------
+-- ----------------------------------------
 -- fn_nombre_completo: nombres y apellidos (CONCAT).
 -- Ejemplo: fn_nombre_completo('52123456') -> 'Laura Marcela Rincón Pardo'
--- ---------------------------------------------------------------------
+-- ---------------------------------------------------------
 CREATE FUNCTION fn_nombre_completo(p_cedula VARCHAR(20))
 RETURNS VARCHAR(125)
 DETERMINISTIC
@@ -81,7 +80,7 @@ BEGIN
   RETURN v_nombre;
 END$$
 
--- ---------------------------------------------------------------------
+-- -------------------------------------------------------------------
 -- fn_ubicacion: piso, habitación y zona de reposo (CONCAT y CONCAT_WS).
 -- Ejemplo: fn_ubicacion('912B') -> 'Piso 9 - Hab. 912 - Cama 912B'
 -- ---------------------------------------------------------------------
@@ -105,10 +104,10 @@ BEGIN
   RETURN v_texto;
 END$$
 
--- ---------------------------------------------------------------------
+-- ----------------------------------------------
 -- fn_bloqueos_egreso: pendientes sin cumplir + estudios sin resultado +
 -- cirugías sin realizar de una hospitalización (0 = puede egresar).
--- ---------------------------------------------------------------------
+-- ------------------------------
 CREATE FUNCTION fn_bloqueos_egreso(p_id_hospitalizacion VARCHAR(20))
 RETURNS INT
 NOT DETERMINISTIC
@@ -122,5 +121,4 @@ BEGIN
     + (SELECT COUNT(*) FROM cirugia
         WHERE id_hospitalizacion = p_id_hospitalizacion AND realizada = 0);
 END$$
-
 DELIMITER ;

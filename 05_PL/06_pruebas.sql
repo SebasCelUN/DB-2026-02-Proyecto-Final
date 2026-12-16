@@ -1,16 +1,17 @@
--- =====================================================================
+-- =========================================================
 -- 05 PL · Pruebas
 -- Casos que deben fallar y casos que deben pasar para cada constraint,
 -- trigger, función y procedimiento. Cada bloque indica el resultado
 -- esperado. Las pruebas que modifican datos se revierten al final.
--- =====================================================================
+-- ===============================================
 
 SET NAMES utf8mb4;
 USE `hospital`;
 
--- =====================================================================
+-- ==================================================================
 -- 1. Constraints
--- =====================================================================
+-- =======================================
+
 
 -- 1.1 CHECK: estado de cama inválido.
 -- Esperado: ERROR 3819 Check constraint 'chk_zona_estado' is violated.
@@ -21,6 +22,7 @@ UPDATE zona_reposo SET estado = 'rota' WHERE codigo_zona = '801A';
 INSERT INTO tratamiento (id_ciclo, fecha, hora_inicio, hora_fin, cedula_paciente, cedula_medico, codigo_silla, codigo_cie10)
 VALUES ('CIC-T01', '2026-12-20', '12:00', '08:00', '52123456', '80111222', '702-S1', 'C50.9');
 
+
 -- 1.3 CHECK: estudio con estado 'con_resultado' sin resultado.
 -- Esperado: ERROR 3819 Check constraint 'chk_estudio_resultado' is violated.
 UPDATE estudio SET estado = 'con_resultado' WHERE id_estudio = 'EST-005';
@@ -30,9 +32,9 @@ UPDATE estudio SET estado = 'con_resultado' WHERE id_estudio = 'EST-005';
 INSERT INTO pendiente (id_pendiente, descripcion, fecha_registro, id_hospitalizacion)
 VALUES ('PEN-T01', NULL, CURDATE(), 'HOS-0005');
 
--- =====================================================================
+-- ======================================================================
 -- 2. Triggers
--- =====================================================================
+-- ============================================
 
 -- 2.1 NN: persona sin cédula ni nombre.
 -- Esperado: PASA. Cédula NN-0002 y nombre NN NN.
@@ -45,7 +47,6 @@ ROLLBACK;
 -- Esperado: ERROR 1644 RN1: la silla ya tiene un ciclo que se cruza con ese horario.
 INSERT INTO tratamiento (id_ciclo, fecha, hora_inicio, hora_fin, estado, cedula_paciente, cedula_medico, codigo_silla, codigo_cie10)
 VALUES ('CIC-T02', '2026-12-01', '09:00', '10:00', 'programado', '79456123', '80111222', '701-S1', 'C18.9');
-
 -- 2.3 RN1: mismo horario en otra silla.
 -- Esperado: PASA.
 START TRANSACTION;
@@ -85,7 +86,7 @@ ROLLBACK;
 INSERT INTO egreso (id_egreso, fecha_egreso, destino, id_hospitalizacion)
 VALUES ('EGR-T01', CURDATE(), 'casa', 'HOS-0005');
 
--- =====================================================================
+-- =============================================================
 -- 3. Funciones
 -- =====================================================================
 SELECT fn_edad('1974-03-12')            AS edad,
@@ -97,9 +98,9 @@ SELECT fn_edad('1974-03-12')            AS edad,
        fn_bloqueos_egreso('HOS-0005')   AS bloqueos_hos5,
        fn_bloqueos_egreso('HOS-0007')   AS bloqueos_hos7;
 
--- =====================================================================
+-- ====================================================
 -- 4. Procedimientos
--- =====================================================================
+-- ================================================================
 
 -- 4.1 sp_dar_egreso con pendientes abiertos.
 -- Esperado: ERROR 1644 RN5: no se puede dar egreso. Pendientes sin cumplir: 2,
