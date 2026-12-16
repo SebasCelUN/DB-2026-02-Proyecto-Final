@@ -1,16 +1,16 @@
--- =====================================================================
+-- =======================================================
 -- 03 SQL Básico · Carga de datos (DML)
 -- Registros de prueba de la clínica (INSERT, UPDATE y CALL).
 -- Fecha de referencia: 13 de diciembre de 2026.
 -- Diagnósticos con códigos CIE-10.
--- =====================================================================
+-- =============================================
 
 SET NAMES utf8mb4;
 USE `hospital`;
 
--- ---------------------------------------------------------------------
+-- -------------------------------------------------------
 -- 1. Infraestructura
--- ---------------------------------------------------------------------
+-- ------------------------------------------------------------------
 INSERT INTO habitacion (id_habitacion, piso) VALUES
   ('701', 7),   -- sala de quimioterapia
   ('702', 7),   -- sala de quimioterapia
@@ -56,9 +56,9 @@ INSERT INTO cama (codigo_zona, sistema_oxigeno_acoplado, ruedas, barandas) VALUE
   ('902A', 0, 1, 1),
   ('912A', 1, 1, 1), ('912B', 1, 1, 1);
 
--- ---------------------------------------------------------------------
+-- ---------------------------------------------------
 -- 2. Personas, médicos y pacientes
--- ---------------------------------------------------------------------
+-- --------------------------------------
 INSERT INTO persona (cedula, nombres, apellidos, fecha_nacimiento, sexo) VALUES
   -- médicos
   ('80111222',   'Andrés Felipe',    'Gómez Ríos',        '1975-04-18', 'M'),
@@ -103,6 +103,7 @@ INSERT INTO medico (cedula, registro_medico, especialidad, cargo) VALUES
   ('1019876543', 'RM-22002', 'Cirugía general',    'residente'),
   ('1032456789', 'RM-22003', 'Medicina interna',   'residente');
 
+
 INSERT INTO paciente (cedula, eps, tipo_sangre) VALUES
   ('52123456',   'Sanitas',      'O+'),
   ('79456123',   'Nueva EPS',    'A+'),
@@ -117,9 +118,9 @@ INSERT INTO paciente (cedula, eps, tipo_sangre) VALUES
   ('79555666',   'Sanitas',      'A+'),   -- médico que también es paciente
   (@cedula_nn,   NULL,           NULL);
 
--- ---------------------------------------------------------------------
+-- ------------------------------------------------------------------
 -- 3. Diagnósticos (CIE-10) y procedimientos
--- ---------------------------------------------------------------------
+-- -------------------------------------
 INSERT INTO diagnostico (codigo_cie10, descripcion) VALUES
   ('C50.9', 'Tumor maligno de la mama, parte no especificada'),
   ('C18.9', 'Tumor maligno del colon, parte no especificada'),
@@ -148,9 +149,10 @@ INSERT INTO procedimiento (codigo_procedimiento, nombre) VALUES
   ('PRC-07', 'Resección anterior baja de recto'),
   ('PRC-08', 'Biopsia excisional de ganglio');
 
--- ---------------------------------------------------------------------
+
+-- --------------------------------------------------------------
 -- 4. Masas
--- ---------------------------------------------------------------------
+-- ------------------------------------------
 INSERT INTO masa (id_masa, localizacion, naturaleza, tamano_cm3, fecha_deteccion, estado_extraccion, cedula_paciente) VALUES
   ('MAS-001', 'Mama izquierda, cuadrante superior externo', 'maligna',        12.50, '2026-09-10', 'sin_extraer', '52123456'),
   ('MAS-002', 'Colon ascendente',                           'maligna',        33.50, '2026-10-05', 'sin_extraer', '79456123'),
@@ -163,16 +165,15 @@ INSERT INTO masa (id_masa, localizacion, naturaleza, tamano_cm3, fecha_deteccion
   ('MAS-009', 'Próstata, lóbulo izquierdo',                 'maligna',         6.00, '2026-08-20', 'sin_extraer', '19876543'),
   ('MAS-010', 'Ganglio cervical izquierdo',                 'sin_determinar',  2.50, '2026-12-01', 'sin_extraer', '1012345678');
 
--- ---------------------------------------------------------------------
+-- ---------------------------------------------------------
 -- 5. Hospitalizaciones con egreso
--- ---------------------------------------------------------------------
+-- ------------------------------
 INSERT INTO hospitalizacion (id_hospitalizacion, num_registro, fecha_ingreso, tipo_ingreso, plan, estado, cedula_paciente, codigo_cama) VALUES
   ('HOS-0001', 'REG-2026-0001', '2026-10-20', 'cirugia',      'Hemicolectomía derecha',                 'activa', '79456123',   '801A'),
   ('HOS-0002', 'REG-2026-0002', '2026-11-02', 'cirugia',      'Mastectomía radical modificada',         'activa', '52123456',   '901A'),
   ('HOS-0003', 'REG-2026-0003', '2026-11-10', 'complicacion', 'Manejo de retención urinaria',           'activa', '19876543',   '802A'),
   ('HOS-0004', 'REG-2026-0004', '2026-11-15', 'complicacion', 'Manejo de neutropenia febril',           'activa', '1012345678', '912A'),
   ('HOS-0013', 'REG-2026-0013', '2026-11-25', 'complicacion', 'Manejo de diarrea por quimioterapia',    'activa', '79456123',   '802B');
-
 INSERT INTO hospitalizacion_diagnostico (id_hospitalizacion, codigo_cie10) VALUES
   ('HOS-0001', 'C18.9'),
   ('HOS-0002', 'C50.9'),
@@ -233,6 +234,7 @@ INSERT INTO complicacion_estudio (id_complicacion, id_estudio) VALUES
   ('COM-005', 'EST-017'),
   ('COM-005', 'EST-018');
 
+
 INSERT INTO pendiente (id_pendiente, descripcion, fecha_registro, cumplido, id_hospitalizacion) VALUES
   ('PEN-001', 'Retirar sonda nasogástrica',      '2026-10-23', 1, 'HOS-0001'),
   ('PEN-002', 'Iniciar vía oral',                '2026-10-25', 1, 'HOS-0001'),
@@ -241,6 +243,7 @@ INSERT INTO pendiente (id_pendiente, descripcion, fecha_registro, cumplido, id_h
   ('PEN-005', 'Completar 7 días de antibiótico', '2026-11-15', 1, 'HOS-0004'),
   ('PEN-020', 'Reposición de potasio',           '2026-11-25', 1, 'HOS-0013');
 
+
 -- Egresos (sp_dar_egreso valida RN5).
 CALL sp_dar_egreso('HOS-0001', '2026-10-28', 'casa',          'Estable, tolera vía oral', @egreso);
 CALL sp_dar_egreso('HOS-0002', '2026-11-09', 'casa',          'Estable, herida en buen estado', @egreso);
@@ -248,9 +251,9 @@ CALL sp_dar_egreso('HOS-0003', '2026-11-14', 'ciudad_origen', 'Estable, con sond
 CALL sp_dar_egreso('HOS-0004', '2026-11-22', 'casa',          'Afebril, recuperación de neutrófilos', @egreso);
 CALL sp_dar_egreso('HOS-0013', '2026-11-29', 'casa',          'Tolera vía oral, sin diarrea', @egreso);
 
--- ---------------------------------------------------------------------
+-- --------------------------------------------------------------------
 -- 6. Hospitalizaciones activas
--- ---------------------------------------------------------------------
+-- -----------------------------------------------------------
 INSERT INTO hospitalizacion (id_hospitalizacion, num_registro, fecha_ingreso, tipo_ingreso, plan, estado, cedula_paciente, codigo_cama) VALUES
   ('HOS-0005', 'REG-2026-0005', '2026-12-01', 'manejo_dolor',      'Control de dolor por metástasis óseas',  'activa', '63456789',   '801A'),
   ('HOS-0006', 'REG-2026-0006', '2026-12-05', 'cirugia',           'Lobectomía superior derecha',            'activa', '80234567',   '801B'),
@@ -287,9 +290,7 @@ INSERT INTO cirugia (id_cirugia, fecha, descripcion, realizada, id_hospitalizaci
   ('CIR-005', '2026-12-14', 'Resección anterior baja de recto',                        0, 'HOS-0011');
 
 INSERT INTO cirugia_procedimiento (id_cirugia, codigo_procedimiento) VALUES
-  ('CIR-003', 'PRC-04'),
-  ('CIR-004', 'PRC-05'), ('CIR-004', 'PRC-06'),
-  ('CIR-005', 'PRC-07');
+  ('CIR-003', 'PRC-04'), ('CIR-004', 'PRC-05'), ('CIR-004', 'PRC-06'), ('CIR-005', 'PRC-07');
 
 INSERT INTO medico_cirugia (cedula_medico, id_cirugia) VALUES
   ('52333444', 'CIR-003'), ('1019876543', 'CIR-003'),
@@ -300,8 +301,8 @@ INSERT INTO cirugia_masa (id_cirugia, id_masa) VALUES
   ('CIR-003', 'MAS-004'),   -- cirugía programada
   ('CIR-004', 'MAS-005'),
   ('CIR-005', 'MAS-007');   -- cirugía programada
-
 UPDATE masa SET estado_extraccion = 'extraida_total' WHERE id_masa = 'MAS-005';
+
 
 INSERT INTO complicacion (id_complicacion, tipo, fecha, descripcion, resuelta, id_hospitalizacion) VALUES
   ('COM-003', 'Infecciosa',   '2026-12-10', 'Neutropenia febril, recuento de neutrófilos 300/mm3', 0, 'HOS-0009'),
@@ -326,7 +327,6 @@ INSERT INTO estudio_masa (id_estudio, id_masa) VALUES
 INSERT INTO complicacion_estudio (id_complicacion, id_estudio) VALUES
   ('COM-003', 'EST-012'),
   ('COM-004', 'EST-013');
-
 INSERT INTO pendiente (id_pendiente, descripcion, fecha_registro, cumplido, id_hospitalizacion) VALUES
   ('PEN-006', 'Valoración por radioterapia',                              '2026-12-01', 0, 'HOS-0005'),
   ('PEN-007', 'Ajustar esquema de analgesia con opioides',                '2026-12-01', 1, 'HOS-0005'),
@@ -343,14 +343,14 @@ INSERT INTO pendiente (id_pendiente, descripcion, fecha_registro, cumplido, id_h
   ('PEN-018', 'Contactar a trabajo social para identificar al paciente',  '2026-12-13', 0, 'HOS-0012'),
   ('PEN-019', 'Solicitar reserva de sangre',                              '2026-12-13', 1, 'HOS-0012');
 
+
 -- Camas con hospitalización activa.
 UPDATE zona_reposo
-   SET estado = 'ocupada'
- WHERE codigo_zona IN (SELECT codigo_cama FROM hospitalizacion WHERE estado = 'activa');
+  SET estado = 'ocupada' WHERE codigo_zona IN (SELECT codigo_cama FROM hospitalizacion WHERE estado = 'activa');
 
--- ---------------------------------------------------------------------
+-- ------------------------------------------------------------
 -- 7. Ciclos de quimioterapia y seguimiento post cita
--- ---------------------------------------------------------------------
+-- -----------------------------------------------------
 INSERT INTO tratamiento (id_ciclo, fecha, hora_inicio, hora_fin, tipo_ciclo, protocolo_quimioterapia, estado,
                          cedula_paciente, cedula_medico, codigo_silla, codigo_cie10) VALUES
   ('CIC-001', '2026-09-22', '08:00', '12:00', 'neoadyuvante', 'AC (doxorrubicina + ciclofosfamida)', 'aplicado',   '52123456',   '80111222', '701-S1', 'C50.9'),

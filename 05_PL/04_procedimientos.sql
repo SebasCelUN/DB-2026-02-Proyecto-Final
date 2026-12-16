@@ -1,4 +1,4 @@
--- =====================================================================
+-- =================================================================
 -- 05 PL · Procedimientos almacenados
 -- sp_registrar_paciente: registro de persona, paciente y teléfono.
 -- sp_hospitalizar:       ingreso de un paciente a una cama.
@@ -6,7 +6,7 @@
 -- sp_programar_ciclo:    programación de un ciclo de quimioterapia.
 -- sp_dar_egreso:         cierre de una hospitalización (valida RN5).
 -- Cada procedimiento se ejecuta como una transacción.
--- =====================================================================
+-- ================================
 
 SET NAMES utf8mb4;
 USE `hospital`;
@@ -19,14 +19,14 @@ DROP PROCEDURE IF EXISTS sp_dar_egreso;
 
 DELIMITER $$
 
--- ---------------------------------------------------------------------
+-- -------------------------------------------
 -- sp_registrar_paciente
 --   Registra la persona, el paciente y su teléfono. Si la cédula es NULL
 --   se registra como paciente sin identificar y devuelve la cédula NN.
 -- Ejemplo:
 --   CALL sp_registrar_paciente('1015432198', 'María Fernanda', 'López Guerrero',
 --        '1979-05-17', 'F', 'Sura', 'A+', '3216549870', @cedula);
--- ---------------------------------------------------------------------
+-- ------------------------------
 CREATE PROCEDURE sp_registrar_paciente(
   IN  p_cedula           VARCHAR(20),
   IN  p_nombres          VARCHAR(60),
@@ -46,6 +46,7 @@ BEGIN
   END;
 
   START TRANSACTION;
+
 
   INSERT INTO persona (cedula, nombres, apellidos, fecha_nacimiento, sexo)
   VALUES (p_cedula, p_nombres, p_apellidos, p_fecha_nacimiento, p_sexo);
@@ -69,7 +70,7 @@ BEGIN
   COMMIT;
 END$$
 
--- ---------------------------------------------------------------------
+-- ----------------------------------
 -- sp_hospitalizar
 --   Genera el id y el número de registro, crea la hospitalización con su
 --   diagnóstico y médico, y marca la cama como ocupada.
@@ -100,6 +101,7 @@ BEGIN
 
   START TRANSACTION;
 
+
   SELECT COALESCE(MAX(CAST(SUBSTRING(id_hospitalizacion, 5) AS UNSIGNED)), 0) + 1
     INTO v_numero
   FROM hospitalizacion;
@@ -125,16 +127,17 @@ BEGIN
      SET estado = 'ocupada'
    WHERE codigo_zona = p_codigo_cama;
 
+
   COMMIT;
 END$$
 
--- ---------------------------------------------------------------------
+-- ----------------------------------------------
 -- sp_trasladar_paciente
 --   Cambia la cama de una hospitalización activa (los triggers validan
 --   RN2 y RN3 en la cama nueva), libera la anterior y ocupa la nueva.
 -- Ejemplo:
 --   CALL sp_trasladar_paciente('HOS-0010', '901A');
--- ---------------------------------------------------------------------
+-- ---------------------------------------------------------------
 CREATE PROCEDURE sp_trasladar_paciente(
   IN p_id_hospitalizacion VARCHAR(20),
   IN p_cama_nueva         VARCHAR(20)
@@ -151,11 +154,13 @@ BEGIN
 
   START TRANSACTION;
 
+
   SELECT estado, codigo_cama
     INTO v_estado, v_cama_actual
   FROM hospitalizacion
   WHERE id_hospitalizacion = p_id_hospitalizacion
   FOR UPDATE;
+
 
   IF v_estado IS NULL OR v_estado <> 'activa' THEN
     SIGNAL SQLSTATE '45000'
@@ -169,20 +174,21 @@ BEGIN
      SET codigo_cama = p_cama_nueva
    WHERE id_hospitalizacion = p_id_hospitalizacion;
 
+
   UPDATE zona_reposo SET estado = 'disponible' WHERE codigo_zona = v_cama_actual;
   UPDATE zona_reposo SET estado = 'ocupada'    WHERE codigo_zona = p_cama_nueva;
 
   COMMIT;
 END$$
 
--- ---------------------------------------------------------------------
+-- --------------------------------------------------------------------
 -- sp_programar_ciclo
 --   Programa un ciclo de quimioterapia en una silla. Solo un médico
 --   especialista puede ordenarlo; los triggers validan RN1 y RN3.
 -- Ejemplo:
 --   CALL sp_programar_ciclo('52123456', '80111222', '702-S1', 'C50.9',
 --        '2026-12-22', '08:00', '12:00', 'adyuvante', 'Paclitaxel semanal', @ciclo);
--- ---------------------------------------------------------------------
+-- ------------------------------------------------------------
 CREATE PROCEDURE sp_programar_ciclo(
   IN  p_cedula_paciente VARCHAR(20),
   IN  p_cedula_medico   VARCHAR(20),
@@ -206,12 +212,12 @@ BEGIN
 
   START TRANSACTION;
 
+
   IF NOT EXISTS (SELECT 1 FROM medico
                  WHERE cedula = p_cedula_medico AND cargo = 'especialista') THEN
     SIGNAL SQLSTATE '45000'
       SET MESSAGE_TEXT = 'Solo un médico especialista puede ordenar un ciclo de quimioterapia.';
   END IF;
-
   SELECT COALESCE(MAX(CAST(SUBSTRING(id_ciclo, 5) AS UNSIGNED)), 0) + 1
     INTO v_numero
   FROM tratamiento;
@@ -228,7 +234,7 @@ BEGIN
   COMMIT;
 END$$
 
--- ---------------------------------------------------------------------
+-- -----------------------------------------------------
 -- sp_dar_egreso
 --   Verifica que la hospitalización esté activa y sin pendientes, estudios
 --   ni cirugías abiertas (RN5); registra el egreso, cierra la
@@ -236,7 +242,7 @@ END$$
 --   p_fecha_egreso NULL = fecha actual.
 -- Ejemplo:
 --   CALL sp_dar_egreso('HOS-0007', NULL, 'casa', 'Estable', @egreso);
--- ---------------------------------------------------------------------
+-- --------------------------------------------------------
 CREATE PROCEDURE sp_dar_egreso(
   IN  p_id_hospitalizacion VARCHAR(20),
   IN  p_fecha_egreso       DATE,
@@ -261,12 +267,14 @@ BEGIN
 
   START TRANSACTION;
 
+
   -- Estado actual
   SELECT estado, codigo_cama
     INTO v_estado, v_cama
   FROM hospitalizacion
   WHERE id_hospitalizacion = p_id_hospitalizacion
   FOR UPDATE;
+
 
   IF v_estado IS NULL THEN
     SIGNAL SQLSTATE '45000'
@@ -275,7 +283,6 @@ BEGIN
     SIGNAL SQLSTATE '45000'
       SET MESSAGE_TEXT = 'La hospitalización ya tiene egreso.';
   END IF;
-
   -- RN5
   SELECT COUNT(*) INTO v_pendientes FROM pendiente
    WHERE id_hospitalizacion = p_id_hospitalizacion AND cumplido = 0;
@@ -290,6 +297,7 @@ BEGIN
                            ', cirugías sin realizar: ', v_cirugias, '.');
     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = v_mensaje;
   END IF;
+
 
   -- Egreso
   SELECT COALESCE(MAX(CAST(SUBSTRING(id_egreso, 5) AS UNSIGNED)), 0) + 1

@@ -1,15 +1,15 @@
--- =====================================================================
+-- ===========================================================
 -- 04 SQL Avanzado · Tablas flotantes
 -- 1. Tablas flotantes guardadas en la base (CREATE VIEW): 5.
 -- 2. Tablas flotantes dentro de una consulta (subconsulta en el FROM): 5.
--- =====================================================================
+-- =================================================================
 
 SET NAMES utf8mb4;
 USE `hospital`;
 
--- =====================================================================
+-- ============================================================
 -- 1. Tablas flotantes guardadas (vistas)
--- =====================================================================
+-- ==================================================================
 
 -- vista_censo: hospitalizaciones activas con paciente, ubicación,
 -- diagnósticos, médicos, pendientes abiertos y si puede egresar.
@@ -135,9 +135,9 @@ LEFT JOIN cirugia_masa cm ON cm.id_masa    = m.id_masa
 LEFT JOIN cirugia ci      ON ci.id_cirugia = cm.id_cirugia AND ci.realizada = 0
 WHERE m.estado_extraccion = 'sin_extraer';
 
--- =====================================================================
+-- ==================================================
 -- 2. Tablas flotantes dentro de una consulta
--- =====================================================================
+-- ================================================================
 
 -- F1. Pendientes y estudios abiertos por paciente hospitalizado.
 SELECT h.num_registro,

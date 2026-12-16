@@ -1,4 +1,4 @@
--- =====================================================================
+-- ================================================================
 -- 06 Admon · Roles, usuarios y permisos
 --
 --   rol_admin_plataforma      Administración de la plataforma: todos los permisos.
@@ -16,12 +16,12 @@
 --
 -- El egreso solo se registra mediante sp_dar_egreso (GRANT EXECUTE);
 -- ningún rol clínico tiene INSERT sobre la tabla egreso.
--- =====================================================================
+-- ==============================================
 
 SET NAMES utf8mb4;
 USE `hospital`;
 
--- ---------------------------------------------------------------------
+-- ------------------------------------------------------------------
 -- 0. Eliminación previa
 -- ---------------------------------------------------------------------
 DROP USER IF EXISTS
@@ -43,9 +43,9 @@ DROP ROLE IF EXISTS
   'rol_admisiones',
   'rol_auditor';
 
--- ---------------------------------------------------------------------
+-- -------------------------------------------------------
 -- 1. Roles
--- ---------------------------------------------------------------------
+-- ---------------------------------------------------------
 CREATE ROLE
   'rol_admin_plataforma',
   'rol_coordinador_medico',
@@ -55,9 +55,9 @@ CREATE ROLE
   'rol_admisiones',
   'rol_auditor';
 
--- ---------------------------------------------------------------------
+-- -------------------------------------------------------------------
 -- 2. Permisos de cada rol
--- ---------------------------------------------------------------------
+-- ------------------------------------------------------
 
 -- 2.1 Administrador de la plataforma
 GRANT ALL PRIVILEGES ON hospital.* TO 'rol_admin_plataforma' WITH GRANT OPTION;
@@ -136,10 +136,9 @@ GRANT SELECT ON hospital.medico                           TO 'rol_admisiones';
 GRANT EXECUTE ON PROCEDURE hospital.sp_hospitalizar       TO 'rol_admisiones';
 GRANT EXECUTE ON PROCEDURE hospital.sp_registrar_paciente TO 'rol_admisiones';
 GRANT EXECUTE ON PROCEDURE hospital.sp_trasladar_paciente TO 'rol_admisiones';
-
--- ---------------------------------------------------------------------
+-- ----------------------------------------------------------
 -- 3. Usuarios
--- ---------------------------------------------------------------------
+-- -------------------------------------------------------------
 CREATE USER 'admin_ti'@'localhost'        IDENTIFIED BY 'Admin#Clinica2026';
 CREATE USER 'coord_oncologia'@'localhost' IDENTIFIED BY 'Coord#Clinica2026';
 CREATE USER 'dr_gomez'@'localhost'        IDENTIFIED BY 'Espec#Clinica2026';
@@ -164,11 +163,12 @@ SET DEFAULT ROLE ALL TO
   'admisiones_1'@'localhost',
   'auditor_eps'@'localhost';
 
--- ---------------------------------------------------------------------
+-- ----------------------------------------------------------
 -- 4. Retiro de un usuario al terminar su rotación (REVOKE)
--- ---------------------------------------------------------------------
+-- ---------------------------------------------------------
 CREATE USER 'dr_rotante'@'localhost' IDENTIFIED BY 'Rotan#Clinica2026';
 GRANT 'rol_medico_residente' TO 'dr_rotante'@'localhost';
+
 
 REVOKE 'rol_medico_residente' FROM 'dr_rotante'@'localhost';
 ALTER USER 'dr_rotante'@'localhost' ACCOUNT LOCK;
@@ -177,9 +177,9 @@ DROP USER 'dr_rotante'@'localhost';
 -- Retiro de un permiso específico a un rol (referencia):
 --   REVOKE DELETE ON hospital.seguimiento_sintoma FROM 'rol_enfermeria';
 
--- ---------------------------------------------------------------------
+-- -----------------------------------------------
 -- 5. Consulta de permisos (referencia)
--- ---------------------------------------------------------------------
+-- ---------------------------------------------------------------
 -- SHOW GRANTS FOR 'rol_medico_especialista';
 -- SHOW GRANTS FOR 'dr_gomez'@'localhost' USING 'rol_medico_especialista';
 -- SELECT user, host, account_locked FROM mysql.user WHERE host = 'localhost';

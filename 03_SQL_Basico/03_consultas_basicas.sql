@@ -1,8 +1,8 @@
--- =====================================================================
+-- ================================================================
 -- 03 SQL Básico · Consultas básicas
 -- SELECT sobre una tabla con WHERE, ORDER BY, LIKE, BETWEEN, IS NULL
 -- y LIMIT.
--- =====================================================================
+-- ============================================================
 
 SET NAMES utf8mb4;
 USE `hospital`;
@@ -19,27 +19,17 @@ FROM persona
 WHERE cedula = '52123456';
 
 -- 3. Personas por apellido
-SELECT cedula, nombres, apellidos
-FROM persona
-WHERE apellidos LIKE 'Ca%'
-ORDER BY apellidos, nombres;
+SELECT cedula, nombres, apellidos FROM persona WHERE apellidos LIKE 'Ca%' ORDER BY apellidos, nombres;
 
 -- 4. Pacientes sin identificar (NN)
-SELECT cedula, nombres, apellidos
-FROM persona
-WHERE cedula LIKE 'NN-%';
+SELECT cedula, nombres, apellidos FROM persona WHERE cedula LIKE 'NN-%';
 
 -- 5. Médicos especialistas ordenados por especialidad
-SELECT cedula, registro_medico, especialidad
-FROM medico
-WHERE cargo = 'especialista'
-ORDER BY especialidad;
+SELECT cedula, registro_medico, especialidad FROM medico WHERE cargo = 'especialista' ORDER BY especialidad;
 
 -- 6. Estudios sin resultado
 SELECT id_estudio, tipo, descripcion, fecha_solicitud
-FROM estudio
-WHERE estado = 'pendiente'
-ORDER BY fecha_solicitud;
+  FROM estudio WHERE estado = 'pendiente' ORDER BY fecha_solicitud;
 
 -- 7. Ciclos programados en un rango de fechas
 SELECT id_ciclo, fecha, hora_inicio, hora_fin, codigo_silla, protocolo_quimioterapia
@@ -52,6 +42,7 @@ ORDER BY fecha, hora_inicio;
 SELECT id_estudio, descripcion, resultado
 FROM estudio
 WHERE id_hospitalizacion IS NULL;
+
 
 -- 9. Las 5 masas de mayor tamaño
 SELECT id_masa, localizacion, naturaleza, tamano_cm3

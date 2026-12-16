@@ -1,15 +1,15 @@
--- =====================================================================
+-- ====================================================================
 -- 05 PL · Constraints
 -- NOT NULL, DEFAULT y CHECK. Las claves primarias, foráneas y UNIQUE
 -- están definidas en 02_Definicion_BD.
--- =====================================================================
+-- ==========================================================
 
 SET NAMES utf8mb4;
 USE `hospital`;
 
--- ---------------------------------------------------------------------
+-- --------------------------------------------------------
 -- Personas
--- ---------------------------------------------------------------------
+-- --------------------------------------------------
 -- Paciente sin identificar: nombre por defecto 'NN'.
 ALTER TABLE `persona`
   MODIFY `nombres`   VARCHAR(60) NOT NULL DEFAULT 'NN',
@@ -17,10 +17,10 @@ ALTER TABLE `persona`
   ADD CONSTRAINT `chk_persona_sexo`
     CHECK (`sexo` IN ('F', 'M', 'I'));
 
+
 ALTER TABLE `paciente`
   ADD CONSTRAINT `chk_paciente_tipo_sangre`
     CHECK (`tipo_sangre` IN ('O+','O-','A+','A-','B+','B-','AB+','AB-'));
-
 ALTER TABLE `medico`
   MODIFY `registro_medico` VARCHAR(50) NOT NULL,
   MODIFY `especialidad`    VARCHAR(50) NOT NULL,
@@ -28,9 +28,9 @@ ALTER TABLE `medico`
   ADD CONSTRAINT `chk_medico_cargo`
     CHECK (`cargo` IN ('especialista', 'residente'));
 
--- ---------------------------------------------------------------------
+-- -------------------------------------------------------
 -- Infraestructura
--- ---------------------------------------------------------------------
+-- ------------------------------------
 ALTER TABLE `habitacion`
   MODIFY `piso` INT NOT NULL,
   ADD CONSTRAINT `chk_habitacion_piso` CHECK (`piso` > 0);
@@ -44,9 +44,9 @@ ALTER TABLE `zona_reposo`
     CHECK (`estado` IN ('disponible', 'ocupada', 'mantenimiento'));
 SET FOREIGN_KEY_CHECKS = 1;
 
--- ---------------------------------------------------------------------
+-- ------------------------------------------------------------
 -- Hospitalización y egreso
--- ---------------------------------------------------------------------
+-- ------------------------------------------------------------------------
 ALTER TABLE `hospitalizacion`
   MODIFY `num_registro`  VARCHAR(50) NOT NULL,
   MODIFY `fecha_ingreso` DATE        NOT NULL,
@@ -69,9 +69,9 @@ ALTER TABLE `pendiente`
   MODIFY `cumplido`       TINYINT(1) NOT NULL DEFAULT 0,
   ADD CONSTRAINT `chk_pendiente_cumplido` CHECK (`cumplido` IN (0, 1));
 
--- ---------------------------------------------------------------------
+-- -------------------------------
 -- Tratamiento (ciclos de quimioterapia)
--- ---------------------------------------------------------------------
+-- -------------------------------------------------------------------
 ALTER TABLE `tratamiento`
   MODIFY `fecha`       DATE        NOT NULL,
   MODIFY `hora_inicio` TIME        NOT NULL,
@@ -82,23 +82,20 @@ ALTER TABLE `tratamiento`
   ADD CONSTRAINT `chk_tratamiento_estado`
     CHECK (`estado` IN ('programado', 'aplicado', 'cancelado'));
 
-ALTER TABLE `seguimiento_post_cita`
-  MODIFY `fecha_salida` DATE NOT NULL;
-
--- ---------------------------------------------------------------------
+ALTER TABLE `seguimiento_post_cita` MODIFY `fecha_salida` DATE NOT NULL;
+-- --------------------------------------------------------------
 -- Cirugías
--- ---------------------------------------------------------------------
-ALTER TABLE `procedimiento`
-  MODIFY `nombre` VARCHAR(100) NOT NULL;
+ALTER TABLE `procedimiento` MODIFY `nombre` VARCHAR(100) NOT NULL;
+
 
 ALTER TABLE `cirugia`
   MODIFY `fecha`     DATE       NOT NULL,
   MODIFY `realizada` TINYINT(1) NOT NULL DEFAULT 0,
   ADD CONSTRAINT `chk_cirugia_realizada` CHECK (`realizada` IN (0, 1));
 
--- ---------------------------------------------------------------------
+-- ------------------------------------------------
 -- Seguimiento: complicaciones, estudios y masas
--- ---------------------------------------------------------------------
+-- -------------------------------------------------
 ALTER TABLE `complicacion`
   MODIFY `tipo`     VARCHAR(50) NOT NULL,
   MODIFY `fecha`    DATE        NOT NULL,
